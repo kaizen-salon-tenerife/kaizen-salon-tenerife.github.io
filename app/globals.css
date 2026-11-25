@@ -2757,7 +2757,14 @@ footer { padding: 26px 0; background: #25221F; color: white; }
   .treatment-record-photos img { height: 260px; }
 }
 
-.mb-home .mb-manage-home{display:flex;width:fit-content;margin-top:16px;margin-bottom:14px;padding:12px 16px;border:1px solid currentColor;border-radius:8px;font-weight:600}
+.mb-home .mb-hero-actions{gap:16px}
+.mb-home .mb-manage-home{display:inline-flex;align-items:center;justify-content:center;gap:8px;width:fit-content;min-height:54px;margin:0;padding:15px 16px;border:1px solid #6e5b4b;border-radius:8px;background:transparent;color:#6e5b4b;font-size:14px;font-weight:600;line-height:22px;text-decoration:none;transition:background-color .18s ease,color .18s ease,border-color .18s ease,box-shadow .18s ease}
+.mb-home .mb-manage-home:hover,.mb-home .mb-manage-home:focus-visible{background:#b65a15;border-color:#b65a15;color:#fff;box-shadow:0 4px 12px #b65a1526}
+.mb-home .mb-manage-home:focus-visible{outline:3px solid #b65a15;outline-offset:4px}
+.mb-home .mb-manage-home:active{background:#97480f;border-color:#97480f}
+.mb-home .mb-hero-discover{display:flex;width:fit-content;margin-top:8px}
+@media(max-width:480px){.mb-home .mb-hero-actions{display:grid;grid-template-columns:1fr}.mb-home .mb-hero-actions>a{width:100%}}
+@media(prefers-reduced-motion:reduce){.mb-home .mb-manage-home{transition:none}}
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     scroll-behavior: auto !important;

@@ -19,3 +19,9 @@ test('link text has no leftover variation selectors, joiners or flags',()=>{
  const text=new URL(whatsappLink('34652430072','☺️ Hola 👩🏽‍💻\n🇮🇨 Canarias ❤️\n1️⃣ Servicio 1 + 2')).searchParams.get('text');
  assert.equal(text,'Hola\nCanarias\n1 Servicio 1 + 2');
 });
+test('customer contact offers the installed app with its full emoji template instead of forcing Web login',()=>{
+ const message='Hola Nurme 😊\n🔖 Referencia: KZ-ABC123\n📅 Fecha: jueves\n🕘 Hora: 09:00\n💅 Servicio: Uñas\nGracias 💛';
+ const url=new URL(whatsappLink('34652430072',message,{preserveEmoji:true}));
+ assert.equal(url.origin,'https://api.whatsapp.com');assert.equal(url.pathname,'/send/');assert.equal(url.searchParams.get('text'),message);
+ assert.equal(url.searchParams.get('app_absent'),'0');
+});

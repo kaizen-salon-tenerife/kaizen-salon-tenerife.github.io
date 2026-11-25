@@ -16,9 +16,9 @@ function bookingWhatsAppMessage(booking:Booking|null){
     : "Hola Nurme, 😊 quería consultarte sobre mi cita en MB Nurme Beauty. ¿Me ayudas, por favor?";
 }
 function WhatsAppContact({href,title="Contactar con Nurme por WhatsApp"}:{href:string;title?:string}){
-  return <a className="customer-whatsapp-contact" href={href} target="_blank" rel="noopener noreferrer">
+  return <a className="mb-button customer-whatsapp-contact" href={href} target="_blank" rel="noopener noreferrer">
     <span className="customer-whatsapp-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor" focusable="false"><path d="M20.52 3.48A11.91 11.91 0 0 0 12.04 0C5.44 0 .07 5.37.06 11.97c0 2.11.55 4.17 1.6 5.99L0 24l6.2-1.63a12 12 0 0 0 5.83 1.49h.01c6.6 0 11.97-5.37 11.98-11.97a11.9 11.9 0 0 0-3.5-8.41ZM12.04 21.84a9.94 9.94 0 0 1-5.07-1.39l-.36-.21-3.68.97.98-3.59-.23-.37a9.92 9.92 0 0 1-1.52-5.28c0-5.49 4.47-9.96 9.97-9.96a9.9 9.9 0 0 1 7.05 2.92 9.9 9.9 0 0 1 2.91 7.05c0 5.49-4.47 9.96-10.05 9.86Zm5.46-7.45c-.3-.15-1.77-.87-2.05-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.48-.88-.78-1.48-1.75-1.65-2.05-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.18.2-.3.3-.5.1-.2.05-.37-.03-.52-.07-.15-.67-1.62-.92-2.22-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.8.37-.27.3-1.04 1.02-1.04 2.49 0 1.47 1.07 2.89 1.22 3.09.15.2 2.1 3.2 5.09 4.49.71.3 1.27.48 1.71.61.72.23 1.37.2 1.89.12.58-.09 1.77-.72 2.02-1.42.25-.7.25-1.3.17-1.42-.07-.13-.27-.2-.57-.35Z"/></svg></span>
-    <span className="customer-whatsapp-copy"><strong>{title}</strong><span>Pulsa aquí para abrir tu mensaje preparado</span></span>
+    <span className="customer-whatsapp-copy">{title}</span>
     <span className="customer-whatsapp-arrow" aria-hidden="true">↗</span>
   </a>;
 }
@@ -55,11 +55,7 @@ export default function ManageBooking(){
   }
   function reset(){setBooking(null);setToken("");setReference("");setPhone("");setEditing(false);setCancelling(false);setError("");setNotice("");}
   const whatsappMessage=bookingWhatsAppMessage(booking);
-  const whatsappUrl=whatsappLink("34652430072",whatsappMessage);
-  async function copyWhatsAppMessage(){
-    try{await navigator.clipboard.writeText(whatsappMessage);setNotice("Mensaje copiado con sus emojis. Puedes pegarlo en WhatsApp.");setError("");}
-    catch{setError("No se pudo copiar el mensaje. Usa el enlace para abrir WhatsApp.");}
-  }
+  const whatsappUrl=whatsappLink("34652430072",whatsappMessage,{preserveEmoji:true});
   return <>
     {error&&<p className="customer-booking-error" role="alert">{error}</p>}{notice&&<p className="customer-booking-notice" role="status">{notice}</p>}
     {!booking?<form className="customer-booking-card" onSubmit={lookup}><h2>Consulta tu reserva</h2><label className="field"><span>Código de reserva</span><input required autoComplete="off" value={reference} onChange={e=>setReference(e.target.value.toUpperCase())} placeholder="Ej. KZ-ABC123" maxLength={12} autoCapitalize="characters" spellCheck={false}/></label><label className="field"><span>Teléfono usado al reservar</span><input required type="tel" autoComplete="tel" value={phone} onChange={e=>setPhone(e.target.value)} maxLength={24} placeholder="Incluye el prefijo si lo usaste"/></label><p>El código aparece en la confirmación al terminar la reserva. El teléfono nos ayuda a proteger tu cita.</p><button className="mb-button" disabled={busy}>{busy?"Consultando…":"Ver mi cita"}</button></form>:<>
@@ -67,7 +63,7 @@ export default function ManageBooking(){
       <p>Los cambios y cancelaciones online se permiten hasta 6 horas antes. Para gestiones fuera de ese plazo, contacta con Nurme.</p>
       {!editing&&!cancelling&&<div className="customer-booking-actions">{booking.canModify&&<button className="mb-button" onClick={()=>{setDate("");setSelected([]);setChangeServices(false);setEditing(true);setError("");setNotice("");}}>Modificar cita</button>}{booking.canCancel&&<button className="customer-booking-cancel" onClick={()=>{setCancelling(true);setError("");setNotice("");}}>Cancelar cita</button>}</div>}
       {!booking.canCancel&&booking.appointments.some(a=>["pending","confirmed"].includes(a.status))&&<p role="status">Esta cita requiere gestión directa con Nurme.</p>}
-      <div className="customer-booking-contact-actions"><WhatsAppContact href={whatsappUrl}/><button className="mb-text-link" onClick={()=>void copyWhatsAppMessage()}>Copiar mensaje con emojis</button></div><p>Si WhatsApp conserva un borrador anterior, bórralo antes de usar esta plantilla.</p></section>
+      <div className="customer-booking-contact-actions"><WhatsAppContact href={whatsappUrl}/></div></section>
       {cancelling&&<section className="customer-booking-card customer-booking-confirm" role="alertdialog" aria-modal="false" aria-labelledby="cancel-title"><h2 id="cancel-title">¿Quieres cancelar tu cita?</h2><p>Se cancelarán todos los servicios de esta reserva. La cita se retirará de la agenda y el hueco quedará disponible para otra clienta.</p><div className="customer-booking-actions"><button className="customer-booking-cancel" disabled={busy} onClick={()=>void save("cancel")}>{busy?"Cancelando…":"Sí, cancelar mi cita"}</button><button className="mb-text-link" disabled={busy} onClick={()=>setCancelling(false)}>Conservar mi cita</button></div></section>}
       {editing&&<section className="customer-booking-card"><h2>Elige tu nueva cita</h2><p>Puedes mantener tus servicios o elegir otros del catálogo. Después selecciona fecha y hora.</p>{catalogError&&<p role="alert">{catalogError}</p>}<label className="customer-booking-check"><input type="checkbox" checked={changeServices} disabled={!services.length||busy} onChange={e=>setChangeServices(e.target.checked)}/> Cambiar también los servicios</label>
       {changeServices&&<fieldset className="customer-booking-services"><legend>Servicios de tu nueva cita (máximo 12)</legend>{services.map(s=><label className="customer-booking-check" key={s.id}><input type="checkbox" checked={selected.includes(s.id)} disabled={busy||(!selected.includes(s.id)&&selected.length>=12)} onChange={()=>setSelected(old=>old.includes(s.id)?old.filter(id=>id!==s.id):[...old,s.id])}/><span><strong>{s.name}</strong><small>{s.priceLabel} · {s.durationMinutes} min</small></span></label>)}</fieldset>}
@@ -75,6 +71,6 @@ export default function ManageBooking(){
       {chosen&&<p className="customer-booking-notice">Nueva fecha: {dateLabel(chosen)} a las {chosen.slice(11,16)} h (Canarias).</p>}<div className="customer-booking-actions"><button className="mb-button" disabled={busy||loadingSlots||!chosen} onClick={()=>void save("reschedule")}>{busy?"Guardando…":"Guardar cambios"}</button><button className="mb-text-link" disabled={busy} onClick={()=>{setEditing(false);setError("");}}>Volver sin cambiar</button></div></section>}
       <button className="mb-text-link" disabled={busy} onClick={reset}>Consultar otra reserva / Salir</button>
     </>}
-    <div className="customer-booking-help"><p>¿No tienes el código o reservaste directamente con Nurme?</p><WhatsAppContact href={whatsappUrl} title="Escríbenos por WhatsApp"/></div>
+    {!booking&&<div className="customer-booking-help"><p>¿No tienes el código o reservaste directamente con Nurme?</p><WhatsAppContact href={whatsappUrl}/></div>}
   </>;
 }
