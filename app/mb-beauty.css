@@ -112,6 +112,15 @@
 .mb-contact-details small { display: block; color: #d8c6ae; font-size: 12px; margin-bottom: 8px; }
 .mb-contact-details a { font-size: 22px; }
 .mb-contact-details p { margin: 0; font-size: 15px; }
+.mb-contact-details .mb-map-card { display: block; margin-top: 18px; overflow: hidden; border: 1px solid #d8c6ae55; border-radius: 16px; background: #f8f4ec; color: #25221f; text-decoration: none; font-size: 14px; box-shadow: 0 6px 20px #0000001a; transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease; }
+.mb-map-illustration { display: block; overflow: hidden; }
+.mb-map-illustration svg { display: block; width: 100%; height: auto; transition: transform .25s ease; }
+.mb-map-card-copy { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 18px; }
+.mb-map-card-copy strong { display: block; font-size: 14px; line-height: 1.5; }
+.mb-contact-details .mb-map-card-copy small { margin: 5px 0 0; color: #6e5b4b; font-size: 12px; line-height: 1.5; }
+.mb-map-card-arrow { flex-shrink: 0; font-size: 22px; color: #6e5b4b; transition: transform .2s ease; }
+@media (hover:hover) and (pointer:fine) { .mb-contact-details .mb-map-card:hover { transform: translateY(-3px); border-color: #d8c6ae; box-shadow: 0 12px 28px #00000033; } .mb-map-card:hover .mb-map-illustration svg { transform: scale(1.035); } .mb-map-card:hover .mb-map-card-arrow { transform: translate(3px,-3px); } }
+@media (prefers-reduced-motion:reduce) { .mb-contact-details .mb-map-card, .mb-map-illustration svg, .mb-map-card-arrow { transition: none; transform: none!important; } }
 .mb-footer { padding: 48px 0 24px; background: #f8f4ec; color: #25221f; }
 .mb-footer-grid { display: flex; justify-content: space-between; gap: 40px; }
 .mb-footer strong { font: 28px Georgia,serif; }
