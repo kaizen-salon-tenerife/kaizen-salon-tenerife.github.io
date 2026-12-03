@@ -28,6 +28,20 @@ test('HTML email escapes client and service data and supports a plain test notic
  const testRaw=Buffer.from(emailRaw({title:'Prueba',body:'Sin cita creada',url:'https://example.com',tag:'test'},'test'),'base64url').toString();
  assert.ok(testRaw.includes('multipart/alternative'));
 });
+
+test('cancellations have red email headers and modifications green, with explicit status text',()=>{
+ for(const [kind,color,title,status] of [['cancelled','#a62d32','Cita cancelada','Cancelada'],['modified','#196b45','Cita modificada','Modificada']]){
+  const c=alertContent(a,kind);
+  assert.ok(c.title.startsWith(title));
+  const raw=Buffer.from(emailRaw(c,kind),'base64url').toString();
+  const parts=[...raw.matchAll(/Content-Transfer-Encoding: base64\r\n\r\n([\s\S]*?)\r\n--/g)].map(m=>Buffer.from(m[1],'base64').toString());
+  assert.ok(parts[0].includes('Estado: '+status));
+  assert.ok(parts[1].includes('background:'+color+';border-radius:16px 16px 0 0'));
+  assert.ok(parts[1].includes('>'+title+'</h1>'));
+  assert.ok(parts[1].includes('font-weight:bold">'+status+'</span>'));
+  assert.ok(!parts[1].includes('Nueva cita confirmada'));
+ }
+});
 test('push endpoints cannot target arbitrary servers, credentials, or insecure origins',()=>{
  const sub={endpoint:'https://web.push.apple.com/test',keys:{p256dh:'a'.repeat(87),auth:'b'.repeat(22)}};
  assert.equal(validSubscription(sub),true);
@@ -69,9 +83,10 @@ test('email network ambiguity is flagged, and obsolete confirmation alerts are s
  }
 });
 
-test('cancellation email uses the saved cancelled slot even if the appointment was edited later',async()=>{
+test('cancellation and modification delivery use the saved details even if edited later',async()=>{
+ for(const kind of ['cancelled','modified']){
  const original=globalThis.fetch,writes=[];let sends=0;const refresh=await seal('refresh',env);
- const snapshot={...a,status:'cancelled',client:{name:'Ana <test>'}};
+ const snapshot={...a,status:kind==='cancelled'?'cancelled':'confirmed',client:{name:'Ana <test>'}};
  globalThis.fetch=async(url,init={})=>{
   const u=new URL(url);
   if(u.hostname==='oauth2.googleapis.com')return Response.json({access_token:'token'});
@@ -79,18 +94,19 @@ test('cancellation email uses the saved cancelled slot even if the appointment w
    sends++;
    const raw=Buffer.from(JSON.parse(init.body).raw,'base64url').toString();
    const parts=[...raw.matchAll(/Content-Transfer-Encoding: base64\r\n\r\n([\s\S]*?)\r\n--/g)].map(m=>Buffer.from(m[1],'base64').toString());
-   assert.match(parts[0],/Clienta: Ana <test>/);assert.match(parts[0],/Estado: Cancelada/);
+   assert.match(parts[0],/Clienta: Ana <test>/);assert.ok(parts[0].includes('Estado: '+(kind==='cancelled'?'Cancelada':'Modificada')));
    assert.match(parts[0],/09:15/);assert.ok(!parts[0].includes('Nueva identidad'));
-   assert.match(parts[1],/Cita cancelada/);assert.match(parts[1],/Ana &lt;test&gt;/);
-   assert.ok(!parts[1].includes('Nueva cita confirmada'));assert.match(parts[1],/horario ha quedado libre/);
+   assert.ok(parts[1].includes(kind==='cancelled'?'Cita cancelada':'Cita modificada'));assert.match(parts[1],/Ana &lt;test&gt;/);
+   assert.ok(!parts[1].includes('Nueva cita confirmada'));assert.ok(parts[1].includes(kind==='cancelled'?'horario ha quedado libre':'datos actualizados'));
    return Response.json({id:'sent'});
   }
   if(u.pathname.endsWith('/claim_owner_alert_deliveries'))return Response.json([{id:'cancel-job',alert_id:'alert',channel:'email',target:'nurme',attempts:1,claim_id:'claim'}]);
   if(u.pathname.endsWith('/owner_alert_settings'))return Response.json([{email_refresh_token:refresh,email_enabled:true}]);
-  if(u.pathname.endsWith('/owner_booking_alerts'))return Response.json([{kind:'cancelled',snapshot,appointment:{...a,client:{name:'Nueva identidad'}}}]);
+  if(u.pathname.endsWith('/owner_booking_alerts'))return Response.json([{kind,snapshot,appointment:{...a,client:{name:'Nueva identidad'}}}]);
   writes.push(JSON.parse(init.body));return Response.json([]);
  };
  try{await deliverOwnerAlerts(env);assert.equal(sends,1);assert.equal(writes.at(-1).status,'sent');}finally{globalThis.fetch=original;}
+ }
 });
 
 test('push delivery encrypts for the device and retires an expired subscription',async()=>{

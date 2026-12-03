@@ -7,7 +7,8 @@ type Settings = { email_enabled:boolean; email_refresh_token:string|null; vapid_
 type Device = { id:string; user_id:string; active:boolean; subscription:PushSubscription };
 type Job = { id:string; alert_id:string; channel:"email"|"push"; target:string; attempts:number; claim_id:string };
 type Appointment = { id:string; status:string; starts_at:string; service_name:string; client:{name:string}|null };
-type AlertContent = { title:string; body:string; url:string; tag:string; kind?:"confirmed"|"cancelled"; details?:{name:string;services:string;date:string;time:string} };
+type AlertKind = "confirmed"|"cancelled"|"modified";
+type AlertContent = { title:string; body:string; url:string; tag:string; kind?:AlertKind; details?:{name:string;services:string;date:string;time:string} };
 function base64(bytes:Uint8Array) { return btoa(String.fromCharCode(...bytes)); }
 function url64(bytes:Uint8Array) { return base64(bytes).replaceAll("+","-").replaceAll("/","_").replaceAll("=",""); }
 const json = (data:unknown,status=200) => Response.json(data,{status,headers:{"Cache-Control":"no-store"}});
@@ -35,10 +36,11 @@ async function ensureKeys(env:CalendarConfig) {
   }
   return s;
 }
-export function alertContent(a:Appointment,kind:"confirmed"|"cancelled"="confirmed"):AlertContent {
+export function alertContent(a:Appointment,kind:AlertKind="confirmed"):AlertContent {
   const name=(a.client?.name?.trim() || "Clienta").slice(0,100);
   const date=a.starts_at.slice(0,10).split("-").reverse().join("/");
-  return { kind,title:kind==="cancelled"?"Cita cancelada · MB Nurme Beauty":"Nueva cita · MB Nurme Beauty", body:`${kind==="cancelled"?"Cita cancelada: ":""}${name} · ${a.service_name.slice(0,180)} · ${date} a las ${a.starts_at.slice(11,16)}`, url:`${ORIGIN}/panel?cita=${encodeURIComponent(a.id)}`, tag:`booking-${kind}-${a.id}`, details:{name,services:a.service_name,date,time:a.starts_at.slice(11,16)} };
+  const title={confirmed:"Nueva cita",cancelled:"Cita cancelada",modified:"Cita modificada"}[kind];
+  return { kind,title:title+" · MB Nurme Beauty", body:`${kind!=="confirmed"?title+": ":""}${name} · ${a.service_name.slice(0,180)} · ${date} a las ${a.starts_at.slice(11,16)}`, url:`${ORIGIN}/panel?cita=${encodeURIComponent(a.id)}`, tag:`booking-${kind}-${a.id}`, details:{name,services:a.service_name,date,time:a.starts_at.slice(11,16)} };
 }
 function escapeHtml(value:string) {
   return value.replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]!);
@@ -46,10 +48,17 @@ function escapeHtml(value:string) {
 export function emailRaw(content:ReturnType<typeof alertContent>, id:string) {
   const subject=base64(new TextEncoder().encode(content.title));
   const cancelled=content.kind==="cancelled";
-  const fields=content.details ? [["Clienta",content.details.name],["Servicios",content.details.services],["Fecha",content.details.date],["Hora (Canarias)",content.details.time+" h"],["Estado",cancelled?"Cancelada":"Confirmada"]] : [];
+  const modified=content.kind==="modified";
+  const theme=cancelled?{header:"#a62d32",tint:"#fff1f1",brand:"#ffe1e1",state:"Cancelada",heading:"Cita cancelada"}
+    :modified?{header:"#196b45",tint:"#edf8f1",brand:"#d8f5e4",state:"Modificada",heading:"Cita modificada"}
+    :{header:"#28231f",tint:"#f7f3eb",brand:"#d6b675",state:"Confirmada",heading:"Nueva cita confirmada"};
+  const introduction=cancelled?"Hola, Nurme. Se ha cancelado esta cita y el horario ha quedado libre. Estos son los detalles:"
+    :modified?"Hola, Nurme. Se ha modificado esta cita. Estos son los datos actualizados:"
+    :"Hola, Nurme. Una clienta ha reservado una cita desde la web. Estos son los detalles:";
+  const fields=content.details ? [["Clienta",content.details.name],["Servicios",content.details.services],["Fecha",content.details.date],["Hora (Canarias)",content.details.time+" h"],["Estado",theme.state]] : [];
   const text=`${content.title}\n\n${fields.length?fields.map(([label,value])=>`${label}: ${value}`).join("\n"):content.body}\n\nVer cita en el panel:\n${content.url}\n\nAviso automático de la agenda de MB Nurme Beauty.`;
   // Inline styles and a table layout also work in mail clients without modern CSS.
-  const html=`<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head><body style="margin:0;padding:24px 12px;background:#f7f3eb;color:#28231f;font-family:Arial,sans-serif"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border:1px solid #e6d8c7;border-radius:16px"><tr><td style="padding:28px 24px;background:#28231f;border-radius:16px 16px 0 0;color:#ffffff"><p style="margin:0 0 12px;color:#d6b675;font-size:13px;letter-spacing:1px">MB NURME BEAUTY</p><h1 style="margin:0;font-size:26px;font-weight:normal">${content.details?(cancelled?"Cita cancelada":"Nueva cita confirmada"):escapeHtml(content.title)}</h1></td></tr><tr><td style="padding:24px"><p style="margin:0 0 24px;line-height:1.6">${content.details?(cancelled?"Hola, Nurme. Se ha cancelado esta cita y el horario ha quedado libre. Estos son los detalles:":"Hola, Nurme. Una clienta ha reservado una cita desde la web. Estos son los detalles:"):escapeHtml(content.body)}</p>${fields.length?`<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${fields.map(([label,value])=>`<tr><td style="padding:12px 0;border-bottom:1px solid #eee6dc"><div style="font-size:12px;color:#786552;margin-bottom:6px">${escapeHtml(label)}</div><div style="font-size:17px;line-height:1.5;overflow-wrap:anywhere">${escapeHtml(value)}</div></td></tr>`).join("")}</table>`:""}<p style="margin:28px 0"><a href="${escapeHtml(content.url)}" style="display:inline-block;padding:15px 22px;background:#74604e;border-radius:8px;color:#ffffff;text-decoration:none;font-weight:bold">${content.details?(cancelled?"Ver cita cancelada":"Ver o modificar cita"):"Abrir el panel"}</a></p><p style="margin:0;font-size:13px;line-height:1.6;color:#786552">${content.details?(cancelled?"La cancelación está guardada. Google Calendar se actualizará automáticamente; si hay un fallo de conexión, se reintentará.":"La cita ya está guardada en tu agenda. Puedes consultar sus detalles y gestionar cualquier cambio desde el panel."):"Este aviso permite comprobar la presentación y la recepción del correo."}</p></td></tr><tr><td style="padding:18px 24px;border-top:1px solid #eee6dc;font-size:12px;line-height:1.6;color:#786552">Aviso automático de MB Nurme Beauty.<br>Si el botón no se abre, copia este enlace:<br><a href="${escapeHtml(content.url)}" style="color:#74604e;overflow-wrap:anywhere">${escapeHtml(content.url)}</a></td></tr></table></td></tr></table></body></html>`;
+  const html=`<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head><body style="margin:0;padding:24px 12px;background:${theme.tint};color:#28231f;font-family:Arial,sans-serif"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border:1px solid #e6d8c7;border-radius:16px"><tr><td style="padding:28px 24px;background:${theme.header};border-radius:16px 16px 0 0;color:#ffffff"><p style="margin:0 0 12px;color:${theme.brand};font-size:13px;letter-spacing:1px">MB NURME BEAUTY</p><h1 style="margin:0;font-size:26px;font-weight:normal">${content.details?theme.heading:escapeHtml(content.title)}</h1></td></tr><tr><td style="padding:24px"><p style="margin:0 0 24px;line-height:1.6">${content.details?introduction:escapeHtml(content.body)}</p>${fields.length?`<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${fields.map(([label,value])=>`<tr><td style="padding:12px 0;border-bottom:1px solid #eee6dc"><div style="font-size:12px;color:#786552;margin-bottom:6px">${escapeHtml(label)}</div><div style="font-size:17px;line-height:1.5;overflow-wrap:anywhere">${label==="Estado"?`<span style="display:inline-block;padding:6px 10px;border-radius:6px;background:${theme.tint};color:${theme.header};font-weight:bold">${escapeHtml(value)}</span>`:escapeHtml(value)}</div></td></tr>`).join("")}</table>`:""}<p style="margin:28px 0"><a href="${escapeHtml(content.url)}" style="display:inline-block;padding:15px 22px;background:${content.kind==="confirmed"||!content.kind?"#74604e":theme.header};border-radius:8px;color:#ffffff;text-decoration:none;font-weight:bold">${content.details?(cancelled?"Ver cita cancelada":"Ver o modificar cita"):"Abrir el panel"}</a></p><p style="margin:0;font-size:13px;line-height:1.6;color:#786552">${content.details?(cancelled?"La cancelación está guardada. Google Calendar se actualizará automáticamente; si hay un fallo de conexión, se reintentará.":modified?"Los cambios están guardados en tu agenda. Google Calendar se actualizará automáticamente; si hay un fallo de conexión, se reintentará.":"La cita ya está guardada en tu agenda. Puedes consultar sus detalles y gestionar cualquier cambio desde el panel."):"Este aviso permite comprobar la presentación y la recepción del correo."}</p></td></tr><tr><td style="padding:18px 24px;border-top:1px solid #eee6dc;font-size:12px;line-height:1.6;color:#786552">Aviso automático de MB Nurme Beauty.<br>Si el botón no se abre, copia este enlace:<br><a href="${escapeHtml(content.url)}" style="color:#74604e;overflow-wrap:anywhere">${escapeHtml(content.url)}</a></td></tr></table></td></tr></table></body></html>`;
   const boundary="mb-alternative-"+crypto.randomUUID();
   const encoded=(value:string)=>base64(new TextEncoder().encode(value)).match(/.{1,76}/g)!.join("\r\n");
   return url64(new TextEncoder().encode([
@@ -76,10 +85,11 @@ export async function deliverOwnerAlerts(env:CalendarConfig) {
     });
     let emailStarted=false;
     try {
-      const alert=(await db<Array<{kind:"confirmed"|"cancelled";snapshot:Appointment|null;appointment:Appointment}>>(env,`owner_booking_alerts?id=eq.${job.alert_id}&select=kind,snapshot,appointment:appointments(id,status,starts_at,service_name,client:clients(name))`))[0];
+      const alert=(await db<Array<{kind:AlertKind;snapshot:Appointment|null;appointment:Appointment}>>(env,`owner_booking_alerts?id=eq.${job.alert_id}&select=kind,snapshot,appointment:appointments(id,status,starts_at,service_name,client:clients(name))`))[0];
       const cancelled=alert?.kind==="cancelled";
-      if (!alert || (!cancelled && alert.appointment?.status!=="confirmed") || (cancelled && !alert.snapshot)) { await finish("skipped","La cita ya no corresponde a este aviso."); return; }
-      const content=alertContent(cancelled?alert.snapshot!:alert.appointment,alert.kind);
+      const historical=cancelled||alert?.kind==="modified";
+      if (!alert || (!cancelled && alert.appointment?.status!=="confirmed") || (historical && !alert.snapshot)) { await finish("skipped","La cita ya no corresponde a este aviso."); return; }
+      const content=alertContent(historical?alert.snapshot!:alert.appointment,alert.kind);
       let response:Response;
       if (job.channel==="email") {
         if (!s.email_enabled || !s.email_refresh_token) { await finish("pending","Conecta Gmail para enviar el aviso."); return; }
