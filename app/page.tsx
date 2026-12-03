@@ -5,6 +5,7 @@ import TestimonialCarousel from "./components/testimonial-carousel";
 import HomeMotion from "./components/home-motion";
 import WorkGalleryCarousel from "./components/work-gallery-carousel";
 import GoogleMapsLocation from "./components/google-maps-location";
+import SalonGallery from "./components/salon-gallery";
 
 const services = [
   { number: "01", title: "Manicura y uñas", description: "Manicura tradicional, semipermanente, Softgel y acrílico. Un cuidado pensado para tu estilo.", image: "manicure", alt: "Imagen corporativa de manicura", tags: "MANICURA · SOFTGEL · ACRÍLICO" },
@@ -24,7 +25,7 @@ export default function Home() {
           <img src="/brand/logo/mb-nurme-beauty-mark.webp" alt="" width="60" height="60" />
           <span><strong>MB Nurme Beauty</strong><small>Estética · Tenerife</small></span>
         </Link>
-        <nav className="mb-desktop-nav" aria-label="Navegación principal"><a href="#servicios">Servicios</a><a href="#nurme">Sobre Nurme</a><a href="#contacto">Contacto</a><Link href="/mi-cita">Mi cita</Link></nav>
+        <nav className="mb-desktop-nav" aria-label="Navegación principal"><a href="#servicios">Servicios</a><a href="#nurme">Sobre Nurme</a><a href="#centro">El centro</a><a href="#contacto">Contacto</a><Link href="/mi-cita">Mi cita</Link></nav>
         <Link className="mb-button mb-header-book" href="/reservar" aria-label="Reservar cita"><span className="mb-book-full">Reservar cita</span><span className="mb-book-mobile" aria-hidden="true">Reservar</span><span className="mb-book-arrow" aria-hidden="true">↗</span></Link><MobileNavigation />
       </div></header>
       <section className="shell mb-hero" id="contenido">
@@ -42,6 +43,7 @@ export default function Home() {
         ))}</div>
       </section>
       <section className="mb-about" id="nurme"><div className="shell mb-about-grid"><figure className="mb-about-portrait"><div className="mb-portrait-frame"><img src="/brand/about/nurme-martin-portrait.png" alt="Nurme Martín, propietaria y profesional de MB Nurme Beauty" width="1122" height="1402" loading="lazy" /></div><figcaption>Nurme Martín · MB Nurme Beauty</figcaption></figure><div className="mb-about-copy"><p className="mb-eyebrow">La persona detrás de MB Nurme Beauty</p><h2>Hola, soy Nurme.</h2><p>MB Nurme Beauty es mi espacio de estética y cuidado personal. Como esteticista, te acompaño en la elección de tus servicios de uñas, faciales, cejas y pestañas.</p><p>Un trato cercano, atención personalizada y dedicación en cada cita.</p><a className="mb-text-link" href="https://www.instagram.com/nurmebeauty17/" target="_blank" rel="noreferrer">Conoce MB Nurme Beauty en Instagram <span aria-hidden="true">↗</span></a></div></div></section>
+      <SalonGallery />
       <section className="shell mb-section mb-community"><WorkGalleryCarousel /><TestimonialCarousel /></section>
       <section className="mb-contact" id="contacto"><div className="shell mb-contact-grid"><div><p className="mb-eyebrow">Nos vemos en tu próxima cita</p><h2>Dedícate un momento.</h2><p>MB Nurme Beauty · La Laguna, Tenerife</p><div className="mb-actions"><Link className="mb-button mb-button-light" href="/reservar">Reservar cita ↗</Link><a className="mb-contact-link" href="https://wa.me/34652430072?text=Hola%20MB%20Nurme%20Beauty%2C%20quisiera%20informaci%C3%B3n%20sobre%20una%20cita." target="_blank" rel="noreferrer">Hablar por WhatsApp ↗</a></div></div><div className="mb-contact-details"><div><small>Contacto</small><a href="tel:+34652430072">+34 652 43 00 72</a></div><div><small>📍 Dirección</small><p>C. María Luisa, 5<br />38108 La Laguna, Taco, Santa Cruz de Tenerife, España</p><GoogleMapsLocation /></div><div><small>Horario actual de reservas</small><p>Lunes a viernes · 09:00–19:00<br />Sábados y domingos · Cerrado</p></div></div></div></section>
       <footer className="mb-footer"><div className="shell mb-footer-grid"><div><strong>MB Nurme Beauty</strong><p>Estética y cuidado personalizado.<br />La Laguna, Tenerife.</p></div><nav aria-label="Enlaces del pie"><a href="https://www.instagram.com/nurmebeauty17/" target="_blank" rel="noreferrer">Instagram ↗</a><a href="#contacto">Contacto</a><Link href="/mi-cita">Cambiar o cancelar cita</Link><Link href="/privacidad">Privacidad</Link><Link href="/panel">Acceso privado al panel ↗</Link></nav></div><div className="shell mb-footer-bottom">© {new Date().getFullYear()} MB Nurme Beauty · Cuidamos de ti, cita a cita.</div></footer>
