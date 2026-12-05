@@ -66,7 +66,7 @@ export async function loyaltyRoute(request: Request, env: CalendarConfig): Promi
     if (action === "invite" && existing) return json(await staffCard(env, clientId, url.origin));
     if (action === "invite" && input.confirmService !== true) return json({ error: "Confirma que ya se ha realizado el servicio del primer sello." }, 400);
     if ((action === "stamp" || input.appointmentId) && (typeof input.appointmentId !== "string" || !UUID.test(input.appointmentId))) return json({ error: "Selecciona una cita realizada." }, 400);
-    if (action === "redeem" && (typeof input.reward !== "string" || input.reward.trim().length < 3 || input.reward.trim().length > 200 || !Number.isInteger(input.cycle))) return json({ error: "Indica el servicio gratuito que se ha entregado." }, 400);
+    if (action === "redeem" && (typeof input.reward !== "string" || input.reward.trim().length < 3 || input.reward.trim().length > 200 || !Number.isInteger(input.cycle))) return json({ error: "Indica el servicio de regalo que se ha entregado." }, 400);
     const token = action === "invite" ? newToken() : null;
     // Staff identity comes from the verified session, never from browser input.
     const response = await fetch("https://gwndpaeebjtoowuzkywz.supabase.co/rest/v1/rpc/loyalty_staff_action", {

@@ -8,9 +8,9 @@
 4. Pulsar **Enviar invitación por WhatsApp**, revisar el mensaje y enviarlo. También se puede copiar el enlace. Crear la tarjeta no envía mensajes automáticamente.
 5. La clienta abre el enlace y añade nombre y apellidos. Solo personaliza la tarjeta; no modifica su ficha administrativa.
 6. Después de finalizar una nueva cita, abrir la cita realizada o la ficha de la clienta, seleccionar la cita y pulsar **Añadir sello**.
-7. Con seis sellos, **Canjear recompensa**, indicar el servicio gratuito entregado y confirmar. Comienza el siguiente ciclo, conservando el historial.
+7. Con seis sellos, **Canjear recompensa**, indicar el servicio de regalo entregado y confirmar. Comienza el siguiente ciclo, conservando el historial.
 
-El centro decide qué citas incluye en la promoción. El servicio gratuito se acuerda con Nurme. No se asigna automáticamente a todos los servicios ni se fija una recompensa concreta sin autorización. Un sello por cita, no por cada servicio dentro de esa cita. Reenviar la invitación conserva el mismo enlace y no suma sellos.
+El centro decide qué citas incluye en la promoción. El servicio de regalo se acuerda con Nurme. No se asigna automáticamente a todos los servicios ni se fija una recompensa concreta sin autorización. Un sello por cita, no por cada servicio dentro de esa cita. Reenviar la invitación conserva el mismo enlace y no suma sellos.
 
 ## Acceso de la clienta
 

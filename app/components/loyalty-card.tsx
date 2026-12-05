@@ -17,7 +17,7 @@ export default function LoyaltyCardView({ card, fallbackName = "Tu tarjeta perso
       </div>;
     })}</div>
     <p className="loyalty-progress">{card.stamps.length} <span>de</span> 6 sellos</p>
-    <p className="loyalty-promise">{ready ? "¡Tienes un servicio gratuito disponible!" : "Completa 6 sellos y disfruta de un servicio gratuito."}</p>
+    <p className="loyalty-promise">{ready ? "¡Tienes un servicio de regalo disponible!" : "Completa 6 sellos y disfruta de un servicio de regalo."}</p>
     <footer><span>NB-{card.id.slice(0, 8).toUpperCase()}</span><span>{ready ? "Canje con Nurme" : "Gracias por volver"}</span></footer>
   </article>;
 }

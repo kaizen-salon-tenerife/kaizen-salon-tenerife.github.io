@@ -33,8 +33,8 @@ begin
     perform public.loyalty_staff_action(client,staff,'stamp',p_appointment_id=>visit);
     raise exception 'TEST FAILED: seventh stamp accepted';
   exception when others then if sqlerrm like 'TEST FAILED:%' then raise; end if; end;
-  perform public.loyalty_staff_action(client,staff,'redeem',p_reward=>'Servicio gratuito de prueba',p_cycle=>1);
-  perform public.loyalty_staff_action(client,staff,'redeem',p_reward=>'Servicio gratuito de prueba',p_cycle=>1);
+  perform public.loyalty_staff_action(client,staff,'redeem',p_reward=>'Servicio de regalo de prueba',p_cycle=>1);
+  perform public.loyalty_staff_action(client,staff,'redeem',p_reward=>'Servicio de regalo de prueba',p_cycle=>1);
   if (select cycle from public.loyalty_cards where id=card)<>2 or (select count(*) from public.loyalty_redemptions where card_id=card)<>1 then raise exception 'Redemption retry is not idempotent'; end if;
   perform public.loyalty_staff_action(client,staff,'stamp',p_appointment_id=>visit);
   if (public.loyalty_customer_card(h)->'stamps'->0->>'position')<>'1' then raise exception 'New cycle failed'; end if;
