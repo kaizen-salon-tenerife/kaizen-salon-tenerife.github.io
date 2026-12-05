@@ -32,4 +32,4 @@ Invitar, sellar y canjear usan bloqueos de fila y restricciones únicas en Postg
 - `tests/loyalty.sql` usa fixtures transaccionales y termina en ROLLBACK; prueba invitación repetida, activación, aislamiento de la ficha, seis sellos, rechazo del séptimo, citas canceladas/pendientes/de otra clienta y canje repetido.
 - `node tests/loyalty-preview.mjs --port 4184` sirve una prueba interactiva local con red de Supabase simulada. Solo contiene datos ficticios y no usa credenciales reales.
 - `/mi-tarjeta/ejemplo` muestra tarjetas de demostración sin datos ni sellos reales.
-- La migración `20261205130848_loyalty_cards.sql` es aditiva y compatible con el Worker anterior; aplicar antes de publicar este Worker. Usa las claves de servidor ya configuradas para Supabase y cifrado, sin nuevos secretos.
+- La migración `20261205131837_loyalty_cards.sql` es aditiva y compatible con el Worker anterior; aplicar antes de publicar este Worker. Usa las claves de servidor ya configuradas para Supabase y cifrado, sin nuevos secretos.
