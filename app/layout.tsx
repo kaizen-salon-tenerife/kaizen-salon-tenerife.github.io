@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import "./mb-beauty.css";
+import "./loyalty.css";
 
 export const metadata: Metadata = {
   // Prepared target; activate the Worker only after Manuel approves deployment.

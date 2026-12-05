@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { canEditService } from "@/lib/service-access";
 import AppointmentForm from "./appointment-form";
+import LoyaltyManager from "./loyalty-manager";
 import { refreshStaffSession, staffFetch } from "@/lib/staff-fetch";
 import { appointmentsForConfirmation } from "@/lib/whatsapp-confirmations";
 import { whatsappLink } from "@/lib/whatsapp-link";
@@ -1313,6 +1314,7 @@ export default function PanelClient({
                   </div>
                 </section>
 
+                <LoyaltyManager key={selectedClient.id} clientId={selectedClient.id} name={selectedClient.name} phone={selectedClient.phone} appointments={initialAppointments}/>
                 <section className="client-history-metrics" aria-label="Resumen del historial">
                   <article><strong>{selectedClientHistory.length}</strong><span>Citas registradas</span></article>
                   <article><strong>{selectedClientHistory.filter((item) => item.status === "completed").length}</strong><span>Realizadas</span></article>
@@ -1368,6 +1370,7 @@ export default function PanelClient({
                   <strong>{selectedClient.name}</strong>
                   <small>{selectedClient.professionalName} · {selectedClient.phone || selectedClient.email}</small>
                 </div>
+                <LoyaltyManager key={selectedClient.id} clientId={selectedClient.id} name={selectedClient.name} phone={selectedClient.phone} appointments={initialAppointments}/>
                 <label className="field"><span>Nombre completo</span><input name="name" required defaultValue={selectedClient.name} /></label>
                 <div className="field-grid">
                   <label className="field"><span>Teléfono</span><input name="phone" type="tel" defaultValue={selectedClient.phone} placeholder="600 000 000" /></label>
@@ -1434,6 +1437,7 @@ export default function PanelClient({
                 }
               >
                   <label className="field"><span>Estado</span><select name="status" value={appointmentStatus} onChange={(event) => setAppointmentStatus(event.target.value as AppointmentRow["status"])}><option value="pending">Pendiente</option><option value="confirmed">Confirmada</option>{selectedAppointment.status === "completed" && <option value="completed">Realizada</option>}<option value="cancelled">Cancelada</option><option value="no_show">No acudió</option></select></label>
+                {selectedAppointment.status === "completed" && <LoyaltyManager key={selectedAppointment.id} clientId={selectedAppointment.clientId} name={selectedAppointment.client} phone={initialClients.find(client => client.id === selectedAppointment.clientId)?.phone ?? ""} appointments={initialAppointments} appointmentId={selectedAppointment.id}/>}
                 {(appointmentStatus === "cancelled" || appointmentStatus === "no_show") && (
                   <label className="field appointment-status-reason">
                     <span>{appointmentStatus === "cancelled" ? "Motivo de la cancelación" : "Motivo de la ausencia"}</span>

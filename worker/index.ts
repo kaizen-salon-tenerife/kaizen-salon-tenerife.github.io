@@ -4,6 +4,7 @@ import { calendarRoute, syncCalendar, type CalendarConfig } from "../lib/google-
 import { shouldSyncAfterWrite } from "../lib/google-calendar/trigger";
 import { deliverOwnerAlerts, ownerAlertRoute } from "../lib/owner-alerts/server";
 import { customerBookingRoute } from "../lib/customer-booking";
+import { loyaltyRoute } from "../lib/loyalty/server";
 
 interface Env extends CalendarConfig {
   ASSETS: { fetch(request: Request): Promise<Response> };
@@ -21,6 +22,7 @@ const worker = {
   },
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
+    if (url.pathname.startsWith("/api/loyalty/")) return loyaltyRoute(request, env);
     if (url.pathname === "/api/manage-booking") {
       const response=await customerBookingRoute(request,env);
       // Changes commit before synchronization; the existing cron retries failures.
