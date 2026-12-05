@@ -46,6 +46,7 @@ export default function PrivacyPage() {
           <p>La tarjeta es opcional. Al activarla, guardamos el nombre y apellidos que indiques, los sellos, las citas asociadas y las recompensas canjeadas para gestionar el programa de fidelidad. El primer sello se entrega al invitarte después de un servicio. Solo el centro puede añadir sellos y registrar canjes.</p>
           <p>La tarjeta se consulta mediante un enlace privado: quien tenga ese enlace podrá ver el nombre y el progreso de la tarjeta, pero no tu teléfono, citas, fichas ni notas internas. No lo compartas con otras personas. Activar la tarjeta no te suscribe a publicidad. Puedes solicitar a Nurme que elimine tu tarjeta.</p>
           <p>Si eliges «Guardar acceso en este dispositivo», guardamos el acceso privado en el almacenamiento local de ese navegador. Puedes quitarlo desde la tarjeta. Esto no elimina los sellos guardados en el centro.</p>
+          <p>Para no repetir la presentación y las animaciones de sellos ya vistos, el navegador también recuerda el identificador de la tarjeta y qué sellos ha mostrado. Esa información visual no guarda el enlace privado ni permite abrir tu tarjeta.</p>
         </section>
         <section>
           <h2>Fotografías</h2>

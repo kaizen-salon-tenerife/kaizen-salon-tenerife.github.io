@@ -18,6 +18,8 @@ El enlace privado usa un token aleatorio de 256 bits en el fragmento (`/mi-tarje
 
 La clienta puede conservar el mensaje, añadir la página a favoritos o guardar el acceso en su navegador personal mediante el botón explícito. Quitar el acceso del dispositivo no elimina los sellos. La tarjeta consulta el servidor al abrirse, al volver a primer plano y cada 20 segundos mientras es visible. No hay Wallet, nuevas suscripciones ni un proveedor adicional.
 
+La primera apertura en cada navegador muestra una presentación animada. Cada sello nuevo se celebra una vez, también si se recibió mientras la página estaba cerrada. Se guarda únicamente el identificador de tarjeta, ciclo y claves de sellos ya vistos en `nurme-loyalty-seen:<id>`; esto no guarda el enlace privado ni permite acceder a la tarjeta. Con almacenamiento bloqueado se usa memoria temporal de la pestaña. Las animaciones respetan `prefers-reduced-motion`; la presentación se puede cerrar sin bloquear el formulario ni la tarjeta.
+
 ## Seguridad y persistencia
 
 Las tablas tienen RLS, sin permisos para `anon` ni `authenticated`. Las funciones son `SECURITY INVOKER`, ejecutables solo por `service_role`. El Worker verifica el usuario y el perfil activo (Nurme o administración) antes de operar. Ninguna clave de servicio llega al navegador.
