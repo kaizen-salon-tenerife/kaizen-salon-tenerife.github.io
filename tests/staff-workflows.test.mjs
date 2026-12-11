@@ -28,7 +28,7 @@ globalThis.fetch = async (input, options = {}) => {
       const saved = { ...body, created_at: "2026-12-11T12:00:00Z", updated_at: "2026-12-11T12:00:00Z" };
       createdServices.push(saved); return Response.json([saved]);
     }
-    if (options.method === "PATCH") return Response.json([service]);
+    if (options.method === "PATCH") return Response.json([{...service,...JSON.parse(options.body)}]);
     let rows = [service, ...createdServices];
     const id = url.searchParams.get("id");
     if (id?.startsWith("eq.")) rows = rows.filter(item => item.id === id.slice(3));
@@ -308,6 +308,24 @@ test("service editing rejects other professionals and Nurme editing another cata
     Object.assign(profile, originalProfile);
     service.professional_key = originalKey;
   }
+});
+
+test("service rename validates the name, retains catalog identity and does not change appointment history",async()=>{
+  calls.length=0;
+  const payload={name:"  Manicura   personalizada  ",durationMinutes:30,priceLabel:"20 €",isActive:true};
+  const response=await request(`/api/services/${service.id}`,"PATCH",payload);
+  assert.equal(response.status,200);
+  const renamed=(await response.json()).service;
+  assert.equal(renamed.name,"Manicura personalizada");assert.equal(renamed.id,service.id);
+  const writes=calls.filter(c=>c.method==="PATCH");assert.equal(writes.length,1);assert.equal(writes[0].path,"/rest/v1/services");assert.equal(writes[0].payload.name,"Manicura personalizada");
+  for(const name of [""," ","A","x".repeat(121),null,123]){
+    calls.length=0;assert.equal((await request(`/api/services/${service.id}`,"PATCH",{...payload,name})).status,400);
+    assert.ok(!calls.some(c=>c.method==="PATCH"));
+  }
+  calls.length=0;
+  const {name,...oldPayload}=payload;
+  assert.equal((await request(`/api/services/${service.id}`,"PATCH",oldPayload)).status,200);
+  assert.ok(!Object.hasOwn(calls.find(c=>c.method==="PATCH").payload,'name'));
 });
 
 const newService = { requestId: "00000000-0000-4000-8000-000000000101", name: "Masaje facial de prueba", category: "Categoría nueva", priceLabel: "Desde 25 €", durationMinutes: 45, isActive: false, professionalKey: "sarai" };

@@ -11,6 +11,13 @@
 .new-service-form footer button{min-height:48px}
 .new-service-form footer button:last-child{background:#87682f}
 .new-service-form footer button:disabled{opacity:.6;cursor:wait}
+.service-name-line{display:flex;align-items:center;gap:10px;min-width:0}
+.service-name-line>strong{flex:1;min-width:0}
+.service-manager-row .service-name-edit{display:grid;place-items:center;flex-shrink:0;width:44px;min-height:44px;border:1px solid #d5c09b;border-radius:12px;background:#faf3e5;color:#795920;transition:background .15s,box-shadow .15s}
+.service-manager-row .service-name-edit:hover{background:#efdfbd;box-shadow:0 2px 6px #79592020}
+.service-manager-row .service-name-edit:focus-visible{outline:3px solid #795920;outline-offset:3px}
+.service-name-line .service-name-field{flex:1;min-width:0}
+.service-name-line input[name=name]{width:100%;min-height:44px;font-size:16px;border-color:#c3a46b;box-sizing:border-box}
 @media(max-width:1000px){.service-manager-heading{flex-wrap:wrap}.service-manager-actions{align-items:flex-start;flex-direction:row;align-items:center;flex-wrap:wrap;gap:12px}}
 @media(max-width:760px){
  .service-manager-actions{display:block}.service-manager-card{padding-bottom:110px}

@@ -13,6 +13,7 @@ globalThis.fetch=async(input,options={})=>{
   }
   let rows=fixtureServices;const filter=u.searchParams.get('id');
   if(filter?.startsWith('eq.'))rows=rows.filter(s=>s.id===filter.slice(3));
+  if(options.method==='PATCH'){for(const row of rows)Object.assign(row,JSON.parse(options.body));return Response.json(rows);}
   if(u.searchParams.get('is_active')==='eq.true')rows=rows.filter(s=>s.is_active);
   if(u.searchParams.get('select')==='sort_order')rows=[...rows].sort((a,b)=>b.sort_order-a.sort_order).slice(0,1);
   return Response.json(rows);

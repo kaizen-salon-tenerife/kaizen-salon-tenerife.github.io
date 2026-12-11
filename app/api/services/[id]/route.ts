@@ -30,6 +30,7 @@ export async function PATCH(
   }
 
   const payload = (await request.json().catch(() => null)) as {
+    name?: unknown;
     durationMinutes?: number;
     priceLabel?: string;
     isActive?: boolean;
@@ -37,6 +38,10 @@ export async function PATCH(
   const durationMinutes = Number(payload?.durationMinutes ?? 0);
   const priceLabel = payload?.priceLabel?.trim().slice(0, 40) ?? "";
   const isActive = payload?.isActive;
+  const name = typeof payload?.name === "string" ? payload.name.trim().replace(/\s+/g, " ") : undefined;
+  if (payload?.name !== undefined && (name === undefined || name.length < 2 || name.length > 120)) {
+    return Response.json({ error: "Escribe un nombre de entre 2 y 120 caracteres." }, { status: 400 });
+  }
   if (
     !Number.isInteger(durationMinutes) || durationMinutes < 15 ||
     durationMinutes > 480 || durationMinutes % 15 !== 0 ||
@@ -70,6 +75,7 @@ export async function PATCH(
           Prefer: "return=representation",
         },
         body: JSON.stringify({
+          ...(name !== undefined ? { name } : {}),
           duration_minutes: durationMinutes,
           duration_label: `${formatServiceDuration(durationMinutes)} aprox.`,
           price_label: priceLabel,

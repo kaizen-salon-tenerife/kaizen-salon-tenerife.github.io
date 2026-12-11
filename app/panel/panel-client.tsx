@@ -217,6 +217,7 @@ export default function PanelClient({
   const [error, setError] = useState("");
   const [services, setServices] = useState(initialServices);
   const [serviceSaveStatus, setServiceSaveStatus] = useState<Record<string, "idle" | "saving" | "saved">>({});
+  const [editingServiceName, setEditingServiceName] = useState<string | null>(null);
   const [panelOpenedAt] = useState(() => Date.now());
 
   useEffect(() => {
@@ -534,6 +535,7 @@ export default function PanelClient({
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          ...(form.has("name") ? { name: form.get("name") } : {}),
           durationMinutes: Number(form.get("durationMinutes")),
           priceLabel: form.get("priceLabel"),
           isActive: form.get("isActive") === "true",
@@ -546,6 +548,7 @@ export default function PanelClient({
       const savedService = result.service;
       setServices((rows) => rows.map((service) => service.id === serviceId ? savedService : service));
       setServiceSaveStatus((status) => ({ ...status, [serviceId]: "saved" }));
+      setEditingServiceName(current => current === serviceId ? null : current);
     } catch (error) {
       setError(error instanceof Error ? error.message : "No se ha podido modificar el servicio.");
       setServiceSaveStatus((status) => ({ ...status, [serviceId]: "idle" }));
@@ -1138,7 +1141,7 @@ export default function PanelClient({
                 </p>
               </div>
               <div className="service-manager-actions"><span className="service-editor-permission">
-                {canEditService(currentUser, "nurme") ? "Puedes modificar precios y tiempos" : "Consulta de servicios"}
+                {canEditService(currentUser, "nurme") ? "Puedes modificar nombres, precios y tiempos" : "Consulta de servicios"}
               </span>
               {canEditService(currentUser, "nurme") && <button className="service-create-button" type="button" onClick={() => { setError(""); setModal("service"); }}><span aria-hidden="true">＋</span><span>Nuevo servicio<small>Añadir al catálogo</small></span></button>}</div>
             </div>
@@ -1159,7 +1162,14 @@ export default function PanelClient({
                         onChange={() => setServiceSaveStatus((status) => ({ ...status, [service.id]: "idle" }))}
                       >
                         <div>
-                          <strong>{service.name}</strong>
+                          <div className="service-name-line">
+                            {editingServiceName === service.id ? (
+                              <label className="service-name-field"><span>Nombre del servicio</span><input name="name" defaultValue={service.name} minLength={2} maxLength={120} required autoFocus disabled={serviceSaveStatus[service.id] === "saving"} onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); setEditingServiceName(null); } }} /></label>
+                            ) : <strong title={service.name}>{service.name}</strong>}
+                            {canEditService(currentUser, service.professionalKey) && <button className="service-name-edit" type="button" title={editingServiceName === service.id ? "Cancelar cambio de nombre" : "Editar nombre"} aria-label={editingServiceName === service.id ? "Cancelar cambio de nombre" : `Editar nombre de ${service.name}`} aria-expanded={editingServiceName === service.id} disabled={serviceSaveStatus[service.id] === "saving"} onClick={() => { setEditingServiceName(current => current === service.id ? null : service.id); setServiceSaveStatus(status => ({...status,[service.id]:"idle"})); }}>
+                              {editingServiceName === service.id ? <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6" /></svg> : <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m16 3 5 5M3 21l5-1L21 7a2.1 2.1 0 0 0-5-3L3 17v4Z" /></svg>}
+                            </button>}
+                          </div>
                           <small>
                             {professionalLabel(service.professionalKey)} · {service.priceLabel} · {service.durationLabel}
                           </small>
