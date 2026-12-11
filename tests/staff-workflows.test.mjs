@@ -323,7 +323,7 @@ test("service rename validates the name, retains catalog identity and does not c
     assert.ok(!calls.some(c=>c.method==="PATCH"));
   }
   calls.length=0;
-  const {name,...oldPayload}=payload;
+  const oldPayload={durationMinutes:payload.durationMinutes,priceLabel:payload.priceLabel,isActive:payload.isActive};
   assert.equal((await request(`/api/services/${service.id}`,"PATCH",oldPayload)).status,200);
   assert.ok(!Object.hasOwn(calls.find(c=>c.method==="PATCH").payload,'name'));
 });
