@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import BookingDateCalendar from "../components/booking-date-calendar";
+import { groupBookingServices as groupServices } from "@/lib/service-groups";
 import { whatsappLink } from "@/lib/whatsapp-link";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -40,29 +41,11 @@ type AvailabilityResult = {
   }>;
 };
 
-const categoryPrices: Record<string, string> = {
-  "Manicura y uñas": "Ver precios",
-  Pedicura: "Ver precios",
-  Faciales: "Ver precios",
-  "Cejas y pestañas": "Ver precios",
-  Micropigmentación: "Ver precios",
-};
-
 const categoryLabels: Record<string, string> = {
   "Manicura y uñas": "Manicuras",
 };
 
-function groupServices(items: BookingService[]) {
-  return Object.keys(categoryPrices).map((name) => ({
-    name,
-    price: categoryPrices[name],
-    items: items
-      .filter((service) => service.category === name && service.professionalKey === "nurme")
-      .sort((left, right) => left.sortOrder - right.sortOrder),
-  })).filter((category) => category.items.length > 0);
-}
-
-const fallbackCategories = groupServices(
+const fallbackCategories = groupServices<BookingService>(
   DEFAULT_SERVICE_DEFINITIONS.filter((service) => service.isActive && service.professionalKey === "nurme"),
 );
 
@@ -107,7 +90,7 @@ export default function BookingPage() {
         return response.json() as Promise<{ services: BookingService[] }>;
       })
       .then((result) => {
-        if (active && result.services.length) {
+        if (active && Array.isArray(result.services)) {
           setCategories(groupServices(result.services));
         }
       })

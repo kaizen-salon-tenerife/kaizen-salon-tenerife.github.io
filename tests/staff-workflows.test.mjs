@@ -11,6 +11,7 @@ const client = { id: "fixture-client", name: "Clienta de prueba", phone: "", ema
 let conflict = false;
 let hiddenAppointment = false;
 const calls = [];
+const createdServices = [];
 globalThis.fetch = async (input, options = {}) => {
   const url = new URL(typeof input === "string" ? input : input.url);
   assert.ok(url.hostname.endsWith(".supabase.co"), "Unexpected external request blocked");
@@ -20,7 +21,21 @@ globalThis.fetch = async (input, options = {}) => {
   if (url.pathname === "/auth/v1/user") return Response.json({ id: profile.id, email: profile.email, user_metadata: { role: "owner" } });
   if (url.pathname === "/auth/v1/logout") return Response.json({});
   if (url.pathname === "/rest/v1/staff_profiles") return Response.json(url.searchParams.get("is_active") === "eq.true" && !profile.is_active ? [] : [profile]);
-  if (url.pathname === "/rest/v1/services") return Response.json([service]);
+  if (url.pathname === "/rest/v1/services") {
+    if (options.method === "POST") {
+      const body = JSON.parse(options.body);
+      if (createdServices.some(item => item.id === body.id)) return Response.json([]);
+      const saved = { ...body, created_at: "2026-12-11T12:00:00Z", updated_at: "2026-12-11T12:00:00Z" };
+      createdServices.push(saved); return Response.json([saved]);
+    }
+    if (options.method === "PATCH") return Response.json([service]);
+    let rows = [service, ...createdServices];
+    const id = url.searchParams.get("id");
+    if (id?.startsWith("eq.")) rows = rows.filter(item => item.id === id.slice(3));
+    if (url.searchParams.get("is_active") === "eq.true") rows = rows.filter(item => item.is_active);
+    if (url.searchParams.get("select") === "sort_order") rows = rows.sort((a,b) => b.sort_order-a.sort_order).slice(0,1);
+    return Response.json(rows);
+  }
   if (url.pathname === "/rest/v1/clients") return Response.json([client]);
   if (url.pathname === "/rest/v1/appointments") {
     if (options.method === "POST" || options.method === "PATCH") return Response.json([appointment]);
@@ -281,4 +296,48 @@ test("service editing rejects other professionals and Nurme editing another cata
     Object.assign(profile, originalProfile);
     service.professional_key = originalKey;
   }
+});
+
+const newService = { requestId: "00000000-0000-4000-8000-000000000101", name: "Masaje facial de prueba", category: "Categoría nueva", priceLabel: "Desde 25 €", durationMinutes: 45, isActive: false, professionalKey: "sarai" };
+test("Nurme creates a hidden service with a new category and a quarter-hour duration", async () => {
+  calls.length = 0;
+  const response = await request("/api/services", "POST", newService);
+  assert.equal(response.status, 201);
+  const saved = (await response.json()).service;
+  assert.equal(saved.name, newService.name); assert.equal(saved.category, newService.category);
+  assert.equal(saved.durationMinutes,45); assert.equal(saved.isActive,false); assert.equal(saved.professionalKey,"nurme");
+  const write = calls.find(call => call.path === "/rest/v1/services" && call.method === "POST");
+  assert.equal(write.headers.Authorization,"Bearer fixture-access");
+  assert.equal(write.payload.duration_label,"45 min aprox.");
+  assert.match(write.headers.Prefer,/ignore-duplicates/);
+  const publicCatalog = await request("/api/services");
+  assert.ok(!(await publicCatalog.json()).services.some(item => item.id === saved.id));
+});
+test("retrying a service creation is idempotent and cannot overwrite a saved service", async () => {
+  calls.length = 0;
+  assert.equal((await request("/api/services","POST",newService)).status,201);
+  assert.ok(!calls.some(call => call.path === "/rest/v1/services" && call.method === "POST"));
+  assert.equal((await request("/api/services","POST",{...newService,name:"Cambio posterior"})).status,409);
+});
+test("administration can create available services that appear in the public catalog", async () => {
+  const original = {...profile};
+  try {
+    Object.assign(profile,{professional_key:"adminleon",role:"admin"});
+    const response = await request("/api/services","POST",{...newService,requestId:"00000000-0000-4000-8000-000000000102",name:"Servicio disponible",isActive:true});
+    assert.equal(response.status,201);
+    const id = (await response.json()).service.id;
+    assert.ok((await (await request("/api/services")).json()).services.some(item => item.id === id));
+  } finally {Object.assign(profile,original);}
+});
+test("service creation rejects missing sessions, unauthorized staff, invalid fields and cross-origin requests", async () => {
+  assert.equal((await request("/api/services","POST",newService,"")).status,401);
+  const original = {...profile};
+  try { profile.professional_key="yeroha"; calls.length=0; assert.equal((await request("/api/services","POST",newService)).status,403); assert.ok(!calls.some(call=>call.method==="POST")); }
+  finally {Object.assign(profile,original);}
+  for (const change of [{name:""},{name:123},{name:"x".repeat(121)},{category:""},{category:"x".repeat(81)},{priceLabel:""},{priceLabel:"x".repeat(41)},{durationMinutes:20},{durationMinutes:0},{durationMinutes:495},{durationMinutes:"45"},{isActive:"false"},{requestId:"invalid"}]) {
+    calls.length=0; assert.equal((await request("/api/services","POST",{...newService,...change})).status,400);
+    assert.ok(!calls.some(call=>call.path==="/rest/v1/services"&&call.method==="POST"));
+  }
+  const response=await worker.fetch(new Request("http://localhost/api/services",{method:"POST",headers:{origin:"https://invalid.example",cookie:"mb_beauty_access_token=fixture-access","Content-Type":"application/json"},body:JSON.stringify(newService)}),env,ctx);
+  assert.equal(response.status,403);
 });

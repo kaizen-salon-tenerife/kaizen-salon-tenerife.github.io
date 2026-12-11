@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { canEditService } from "@/lib/service-access";
 import AppointmentForm from "./appointment-form";
+import NewServiceForm from "./new-service-form";
+import "./service-creation.css";
 import LoyaltyManager from "./loyalty-manager";
 import { refreshStaffSession, staffFetch } from "@/lib/staff-fetch";
 import { appointmentsForConfirmation } from "@/lib/whatsapp-confirmations";
@@ -105,6 +107,7 @@ type AppointmentPrefill = {
 };
 
 type PanelModal =
+  | "service"
   | "appointment"
   | "client"
   | "manage"
@@ -1134,9 +1137,10 @@ export default function PanelClient({
                   tiempo debe reservarse en la agenda.
                 </p>
               </div>
-              <span className="service-editor-permission">
+              <div className="service-manager-actions"><span className="service-editor-permission">
                 {canEditService(currentUser, "nurme") ? "Puedes modificar precios y tiempos" : "Consulta de servicios"}
               </span>
+              {canEditService(currentUser, "nurme") && <button className="service-create-button" type="button" onClick={() => { setError(""); setModal("service"); }}><span aria-hidden="true">＋</span><span>Nuevo servicio<small>Añadir al catálogo</small></span></button>}</div>
             </div>
             {error && <p className="modal-form-error" role="alert">{error}</p>}
             <div className="service-manager-groups">
@@ -1289,9 +1293,9 @@ export default function PanelClient({
 
       {modal && (
         <div className="panel-modal-backdrop" role="presentation" onMouseDown={() => setModal(null)}>
-          <section className={`panel-modal ${modal === "manage" ? "manage-appointment-modal" : ""} ${modal === "clientHistory" ? "client-history-modal" : ""} ${modal === "completeAppointment" ? "completion-record-modal" : ""} ${modal === "treatmentRecord" ? "treatment-record-modal" : ""} ${modal === "payment" ? "payment-modal" : ""}`} role="dialog" aria-modal="true" aria-labelledby="panel-modal-title" onMouseDown={(event) => event.stopPropagation()}>
+          <section className={`panel-modal ${modal === "service" ? "new-service-modal" : ""} ${modal === "manage" ? "manage-appointment-modal" : ""} ${modal === "clientHistory" ? "client-history-modal" : ""} ${modal === "completeAppointment" ? "completion-record-modal" : ""} ${modal === "treatmentRecord" ? "treatment-record-modal" : ""} ${modal === "payment" ? "payment-modal" : ""}`} role="dialog" aria-modal="true" aria-labelledby="panel-modal-title" onMouseDown={(event) => event.stopPropagation()}>
             <header><div><small>{modalKicker(modal)}</small><h2 id="panel-modal-title">{modal === "block" && blockScope === "center" ? "Cerrar el centro" : modalTitle(modal)}</h2></div><button type="button" onClick={() => setModal(null)} aria-label="Cerrar">×</button></header>
-            {modal === "client" ? (
+            {modal === "service" ? <NewServiceForm categories={Object.keys(serviceGroups)} onCancel={() => setModal(null)} onCreated={service => { setServices(rows => [...rows.filter(row => row.id !== service.id), service].sort((a, b) => a.sortOrder - b.sortOrder)); setModal(null); setError(""); setNotice(`«${service.name}» se ha añadido al catálogo${service.isActive ? " y ya está disponible para reservar" : "; está oculto a las clientas"}.`); }} /> : modal === "client" ? (
               <form onSubmit={addClient}>
                 <label className="field"><span>Nombre completo</span><input name="name" required placeholder="Nombre y apellidos" /></label>
                 <div className="field-grid">
@@ -1961,6 +1965,7 @@ function holdLabel(value: string, referenceTime: number) {
 
 function modalKicker(modal: PanelModal) {
   return {
+    service: "Catálogo de Nurme",
     client: "Nueva ficha",
     appointment: "Nueva reserva",
     manage: "Gestión de la cita",
@@ -1975,6 +1980,7 @@ function modalKicker(modal: PanelModal) {
 
 function modalTitle(modal: PanelModal) {
   return {
+    service: "Nuevo servicio",
     client: "Registrar una clienta",
     appointment: "Añadir una cita",
     manage: "Modificar cita",

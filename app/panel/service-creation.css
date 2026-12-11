@@ -1,0 +1,23 @@
+.service-manager-actions{display:flex;align-items:flex-end;flex-direction:column;gap:14px;flex-shrink:0}
+.service-create-button{display:flex;align-items:center;justify-content:center;gap:12px;min-height:58px;padding:12px 22px;border:1px solid #9a702c;border-radius:14px;background:linear-gradient(120deg,#f0d99c,#d8b566);color:#4b3316;box-shadow:0 6px 16px #9f7d3430;cursor:pointer;text-align:left;transition:transform .18s,box-shadow .18s,background .18s}
+.service-create-button>span:first-child{display:grid;place-items:center;flex-shrink:0;width:30px;height:30px;border-radius:50%;background:#fff7d9a8;font-size:25px;line-height:1}
+.service-create-button>span:last-child{font-size:15px;font-weight:800;line-height:1.35}
+.service-create-button small{display:block;font-size:11px;font-weight:500;margin-top:3px;letter-spacing:.1px}
+.service-create-button:hover{transform:translateY(-2px);box-shadow:0 9px 22px #9f7d3445;background:linear-gradient(120deg,#f5e1af,#e1bc6c)}
+.service-create-button:focus-visible{outline:3px solid #6c4a19;outline-offset:4px}
+.new-service-intro{margin:0;color:#786654;font-size:13px;line-height:1.6}
+.new-service-form .field small{color:#786654;font-size:12px;line-height:1.5}
+.new-service-modal>header>button{width:44px;height:44px;flex-shrink:0;cursor:pointer}
+.new-service-form footer button{min-height:48px}
+.new-service-form footer button:last-child{background:#87682f}
+.new-service-form footer button:disabled{opacity:.6;cursor:wait}
+@media(max-width:1000px){.service-manager-heading{flex-wrap:wrap}.service-manager-actions{align-items:flex-start;flex-direction:row;align-items:center;flex-wrap:wrap;gap:12px}}
+@media(max-width:760px){
+ .service-manager-actions{display:block}.service-manager-card{padding-bottom:110px}
+ .service-create-button{position:fixed;z-index:45;right:16px;left:16px;bottom:calc(88px + env(safe-area-inset-bottom,0px));min-height:58px;box-shadow:0 5px 25px #51391545;padding:11px 20px;justify-content:center}
+ .service-create-button>span:last-child{font-size:16px}.service-create-button small{font-size:12px}
+ .new-service-modal{max-height:calc(100dvh - 24px);padding:22px 18px}.new-service-form .field input,.new-service-form .field select{font-size:16px;min-height:48px}
+ .new-service-form footer{position:sticky;bottom:-22px;margin:0 -18px -22px;padding:14px 18px 22px;background:#fffffffa;box-shadow:0 -8px 18px #3e2e1410;z-index:1}
+ .new-service-form footer button{flex:1;padding:0 12px}.new-service-form footer button:last-child{flex:1.8}
+}
+@media(prefers-reduced-motion:reduce){.service-create-button{transition:none}.service-create-button:hover{transform:none}}
