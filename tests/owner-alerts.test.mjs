@@ -6,7 +6,9 @@ const compile=s=>ts.transpileModule(s,{compilerOptions:{module:ts.ModuleKind.ESN
 const data=s=>'data:text/javascript;base64,'+Buffer.from(compile(s)).toString('base64');
 const projection=data(await readFile(new URL('../lib/google-calendar/projection.ts',import.meta.url),'utf8'));
 const calendar=data((await readFile(new URL('../lib/google-calendar/server.ts',import.meta.url),'utf8')).replace('"./projection"',JSON.stringify(projection)));
-const src=(await readFile(new URL('../lib/owner-alerts/server.ts',import.meta.url),'utf8')).replace('"../google-calendar/server"',JSON.stringify(calendar)).replace('"@block65/webcrypto-web-push"',JSON.stringify(import.meta.resolve('@block65/webcrypto-web-push')));
+const validation=data(await readFile(new URL('../lib/customer-email.ts',import.meta.url),'utf8'));
+const customer=data((await readFile(new URL('../lib/customer-emails/server.ts',import.meta.url),'utf8')).replace('"../google-calendar/server"',JSON.stringify(calendar)).replace('"../customer-email"',JSON.stringify(validation)));
+const src=(await readFile(new URL('../lib/owner-alerts/server.ts',import.meta.url),'utf8')).replace('"../google-calendar/server"',JSON.stringify(calendar)).replace('"../customer-emails/server"',JSON.stringify(customer)).replace('"@block65/webcrypto-web-push"',JSON.stringify(import.meta.resolve('@block65/webcrypto-web-push')));
 const {validSubscription,alertContent,emailRaw,ownerAlertRoute,deliverOwnerAlerts}=await import(data(src));
 const {seal}=await import(calendar);
 const env={SUPABASE_SECRET_KEY:'test',GOOGLE_CALENDAR_ENCRYPTION_KEY:'ab'.repeat(32),GOOGLE_CLIENT_ID:'test',GOOGLE_CLIENT_SECRET:'test'};

@@ -4,6 +4,8 @@ import Image from "next/image";
 import Link from "next/link";
 import BookingDateCalendar from "../components/booking-date-calendar";
 import { groupBookingServices as groupServices } from "@/lib/service-groups";
+import { validCustomerEmail } from "@/lib/customer-email";
+import "./email-opt-in.css";
 import { whatsappLink } from "@/lib/whatsapp-link";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -75,6 +77,9 @@ export default function BookingPage() {
   const [phone, setPhone] = useState("");
   const [notes, setNotes] = useState("");
   const [privacyAccepted, setPrivacyAccepted] = useState(false);
+  const [emailConsent, setEmailConsent] = useState(false);
+  const [email, setEmail] = useState("");
+  const [emailRequested, setEmailRequested] = useState(false);
   const [categories, setCategories] = useState(fallbackCategories);
   const [availabilityRevision, setAvailabilityRevision] = useState(0);
   const [requestId] = useState(() => crypto.randomUUID());
@@ -267,12 +272,15 @@ export default function BookingPage() {
           notes,
           waitlist,
           privacyAccepted,
+          emailConsent,
+          email: emailConsent ? email : "",
         }),
       });
       const result = (await response.json()) as {
         error?: string;
         code?: string;
         reference?: string;
+        emailRequested?: boolean;
       };
       if (!response.ok) {
         if (result.code === "slot_unavailable") {
@@ -286,6 +294,7 @@ export default function BookingPage() {
       }
 
       setBookingReference(result.reference ?? "KZ-GUARDADA");
+      setEmailRequested(result.emailRequested === true);
     } catch {
       setBookingError(
         "No hemos podido conectar con MB Nurme Beauty. Comprueba tu conexión e inténtalo de nuevo.",
@@ -559,6 +568,17 @@ export default function BookingPage() {
                     onChange={(event) => setNotes(event.target.value)}
                   />
                 </label>
+                <section className="booking-email-opt-in field-full" aria-label="Avisos opcionales por correo">
+                  <label className="booking-email-choice">
+                    <input type="checkbox" checked={emailConsent} onChange={event => setEmailConsent(event.target.checked)} aria-controls="booking-email-details" />
+                    <span><strong>Quiero recibir mi confirmación y un recordatorio por correo</strong><small>Te recordaremos tu cita 24 horas antes. Es opcional y no te suscribe a publicidad.</small></span>
+                  </label>
+                  {emailConsent && <div id="booking-email-details">
+                    <label className="field"><span>Tu correo electrónico</span><input type="email" inputMode="email" autoComplete="email" maxLength={254} placeholder="Ej. tu.nombre@gmail.com" value={email} onChange={event => setEmail(event.target.value)} aria-describedby="booking-email-help" /></label>
+                    <p id="booking-email-help">Al confirmar, solicitaremos el envío de los detalles de tu cita a este correo. Si reservas con menos de 24 horas, recibirás solo la confirmación. Puedes desactivar los avisos desde cualquier correo.</p>
+                    {email && !validCustomerEmail(email.trim()) && <p className="booking-email-validation">Comprueba que el correo esté completo, por ejemplo nombre@gmail.com.</p>}
+                  </div>}
+                </section>
                 <p className="privacy-note">
                   Las fotografías son opcionales y siempre se solicitará una
                   autorización independiente al finalizar el tratamiento.
@@ -594,6 +614,7 @@ export default function BookingPage() {
                     <strong>{bookingReference}</strong>
                   </div>
                   <p>Guarda este código. Con él y el teléfono usado al reservar podrás cambiar o cancelar tu cita hasta 6 horas antes.</p>
+                  {emailRequested && <p className="booking-email-success">Hemos solicitado el envío de tu confirmación a <strong>{email.trim()}</strong>. Revisa también Spam. Si faltan más de 24 horas, recibirás un recordatorio antes de la cita.</p>}
                   <Link className="mb-text-link" href="/mi-cita">Gestionar mi cita →</Link>
                 </div>
               ) : (
@@ -608,6 +629,7 @@ export default function BookingPage() {
                     <div><small>Asignación</small><strong>{selectedProfessionalName}</strong></div>
                     <div><small>Fecha y hora</small><strong>{day || "Sin fecha"} · {selectedSlot?.time ?? "Sin hora"}</strong></div>
                     <div><small>Contacto</small><strong>{name || "Sin nombre"} · {phone || "Sin teléfono"}</strong></div>
+                    {emailConsent && <div><small>Confirmación y recordatorio por correo</small><strong>{email.trim()}</strong></div>}
                     {selectedSlot && selectedSlot.schedule.length > 1 && (
                       <div className="summary-highlight">
                         <small>Plan del equipo</small>
@@ -654,7 +676,7 @@ export default function BookingPage() {
                 disabled={
                   (step === 1 && selected.length === 0) ||
                   (step === 2 && (!selectedSlot || availabilityLoading || Boolean(availabilityError))) ||
-                  (step === 3 && (!name || !phone || !privacyAccepted))
+                  (step === 3 && (!name || !phone || !privacyAccepted || (emailConsent && !validCustomerEmail(email.trim()))))
                 }
               >
                 Continuar →
@@ -673,7 +695,7 @@ export default function BookingPage() {
                 className="button button-gold booking-next"
                 type="button"
                 onClick={submitBookingRequest}
-                disabled={submitting || !selectedSlot || !privacyAccepted}
+                disabled={submitting || !selectedSlot || !privacyAccepted || (emailConsent && !validCustomerEmail(email.trim()))}
               >
                 {submitting ? "Confirmando…" : "Confirmar cita →"}
               </button>

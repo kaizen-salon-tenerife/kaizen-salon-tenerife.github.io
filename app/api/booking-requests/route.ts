@@ -9,6 +9,7 @@ import {
 } from "@/lib/client-identity";
 import { hasValidOrigin } from "@/lib/staff-auth";
 import { supabaseRequest } from "@/lib/supabase";
+import { validCustomerEmail } from "@/lib/customer-email";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +18,7 @@ type BookingResult = {
   reference: string;
   appointmentCount?: number;
   alreadySaved?: boolean;
+  emailRequested?: boolean;
 };
 
 export async function POST(request: Request) {
@@ -33,6 +35,8 @@ export async function POST(request: Request) {
     notes?: string;
     waitlist?: boolean;
     privacyAccepted?: boolean;
+    emailConsent?: boolean;
+    email?: string;
   } | null;
   const requestId = payload?.requestId ?? "";
   const serviceIds = Array.isArray(payload?.serviceIds)
@@ -44,6 +48,11 @@ export async function POST(request: Request) {
   const phone = normalizeClientPhone(payload?.phone ?? "");
   const notes = payload?.notes?.trim().slice(0, 400) ?? "";
   const waitlist = Boolean(payload?.waitlist);
+  const emailConsent = payload?.emailConsent === true;
+  const email = typeof payload?.email === "string" ? payload.email.trim().toLowerCase() : "";
+  if (emailConsent && !validCustomerEmail(email)) {
+    return Response.json({error:"Revisa tu correo electrónico o desactiva los avisos por correo."},{status:400});
+  }
 
   if (
     !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId) ||
@@ -77,7 +86,7 @@ export async function POST(request: Request) {
     }
 
     const result = await supabaseRequest<BookingResult>(
-      "/rest/v1/rpc/create_public_booking",
+      "/rest/v1/rpc/create_public_booking_with_email",
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -90,7 +99,9 @@ export async function POST(request: Request) {
           p_phone: phone,
           p_notes: notes,
           p_waitlist: waitlist,
-          p_privacy_version: "2026-10-24",
+          p_privacy_version: "2026-12-11",
+          p_email_consent: emailConsent,
+          p_email: emailConsent ? email : "",
         }),
       },
     );

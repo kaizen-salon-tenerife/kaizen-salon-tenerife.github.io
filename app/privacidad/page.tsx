@@ -42,6 +42,11 @@ export default function PrivacyPage() {
         </section>
 
         <section>
+          <h2>Avisos opcionales por correo de tu cita</h2>
+          <p>Si marcas la opción al reservar y facilitas tu correo, guardamos tu dirección y tu elección para esa reserva. Enviamos mediante Gmail de Nurme una confirmación con nombre, referencia, servicios, fecha, hora de Canarias y dirección del centro, y un recordatorio unas 24 horas antes. Si reservas con menos de 24 horas, enviamos solo la confirmación. Los cambios y cancelaciones actualizan los avisos pendientes y pueden generar un correo con los nuevos datos.</p>
+          <p>Esta elección es opcional, no es una suscripción a publicidad y no afecta a tu reserva. Puedes desactivar los correos de esa reserva desde el enlace privado incluido en los mensajes, sin cancelar la cita. No compartas ese enlace. Los registros de envío permiten detectar incidencias; la aceptación de Gmail no garantiza que el mensaje aparezca en la bandeja de entrada.</p>
+        </section>
+        <section>
           <h2>Tarjeta de fidelidad</h2>
           <p>La tarjeta es opcional. Al activarla, guardamos el nombre y apellidos que indiques, los sellos, las citas asociadas y las recompensas canjeadas para gestionar el programa de fidelidad. El primer sello se entrega al invitarte después de un servicio. Solo el centro puede añadir sellos y registrar canjes.</p>
           <p>La tarjeta se consulta mediante un enlace privado: quien tenga ese enlace podrá ver el nombre y el progreso de la tarjeta, pero no tu teléfono, citas, fichas ni notas internas. No lo compartas con otras personas. Activar la tarjeta no te suscribe a publicidad. Puedes solicitar a Nurme que elimine tu tarjeta.</p>
@@ -110,7 +115,7 @@ export default function PrivacyPage() {
           </p>
         </section>
 
-        <p className="legal-version">Versión del aviso: 24 de octubre de 2026.</p>
+        <p className="legal-version">Versión del aviso: 11 de diciembre de 2026.</p>
       </div>
     </main>
   );

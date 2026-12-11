@@ -45,7 +45,7 @@ globalThis.fetch = async (input, options = {}) => {
   }
   if (url.pathname === "/rest/v1/client_professionals") return Response.json([]);
   if (url.pathname === "/rest/v1/rpc/booking_busy_intervals") return Response.json([]);
-  if (url.pathname === "/rest/v1/rpc/create_public_booking") return Response.json({ ok: true, reference: "fixture-booking", appointmentCount: 1 });
+  if (url.pathname === "/rest/v1/rpc/create_public_booking_with_email") return Response.json({ ok: true, reference: "fixture-booking", appointmentCount: 1 });
   if (["schedule_blocks", "booking_requests", "treatment_records", "payments", "whatsapp_notifications"].some((table) => url.pathname === `/rest/v1/${table}`)) return Response.json([]);
   throw new Error(`Unmocked request blocked: ${url.pathname}`);
 };
@@ -57,6 +57,18 @@ function request(path, method = "GET", payload, cookie = "mb_beauty_access_token
   return worker.fetch(new Request(`http://localhost${path}`, { method, headers: { origin: "http://localhost", cookie, "Content-Type": "application/json" }, ...(payload ? { body: JSON.stringify(payload) } : {}) }), env, ctx);
 }
 const booking = { clientId: client.id, professionalId: "sarai", serviceName: service.name, date: "2099-10-08", time: "10:00", duration: 30, notes: "" };
+
+test("web email notifications require explicit consent and validate recipient before booking",async()=>{
+  const payload={requestId:"11111111-1111-4111-8111-111111111111",serviceIds:[service.id],preferredProfessional:"nurme",startsAt:"2099-10-08T10:00:00",name:"Clienta de prueba",phone:"600000001",privacyAccepted:true,emailConsent:true,email:"  ANA+reserva@example.com  "};
+  const r=await request("/api/booking-requests","POST",payload);assert.equal(r.status,201);
+  const call=calls.findLast(c=>c.path.endsWith('/create_public_booking_with_email'));
+  assert.equal(call.payload.p_email_consent,true);assert.equal(call.payload.p_email,'ana+reserva@example.com');
+  const before=calls.length;
+  assert.equal((await request("/api/booking-requests","POST",{...payload,email:"bad@"})).status,400);
+  assert.equal(calls.length,before);
+  assert.equal((await request("/api/booking-requests","POST",{...payload,emailConsent:false,email:"bad@"})).status,201);
+  assert.equal(calls.findLast(c=>c.path.endsWith('/create_public_booking_with_email')).payload.p_email,'');
+});
 
 test("login and refresh retain protected session cookies (mock Supabase)", async () => {
   for (const path of ["/api/auth/login", "/api/auth/refresh"]) {
@@ -226,7 +238,7 @@ test("Saturday is closed publicly and only Nurme can create or reschedule except
     calls.length = 0;
     const publicBooking = await request("/api/booking-requests", "POST", { requestId: "00000000-0000-4000-8000-000000000001", serviceIds: [service.id], preferredProfessional: "nurme", startsAt: "2099-10-10T10:00:00", name: "Prueba", phone: "600000000", privacyAccepted: true });
     assert.equal(publicBooking.status, 409);
-    assert.ok(!calls.some(call => call.path === "/rest/v1/rpc/create_public_booking"));
+    assert.ok(!calls.some(call => call.path === "/rest/v1/rpc/create_public_booking_with_email"));
     profile.role = "owner";
     assert.equal((await request("/api/appointments", "POST", saturday)).status, 201);
     assert.equal((await request("/api/appointments/fixture-appointment", "PATCH", saturday)).status, 200);
@@ -256,7 +268,7 @@ test("public and staff booking use 09:00–19:00 and require the whole treatment
     assert.equal((await request("/api/appointments/fixture-appointment", "PATCH", { ...booking, time })).status, 400);
     calls.length = 0;
     assert.equal((await request("/api/booking-requests", "POST", { requestId: "00000000-0000-4000-8000-000000000001", serviceIds: [service.id], preferredProfessional: "nurme", startsAt: `2099-10-08T${time}:00`, name: "Prueba", phone: "600000000", privacyAccepted: true })).status, 409);
-    assert.ok(!calls.some(call => call.path === "/rest/v1/rpc/create_public_booking"));
+    assert.ok(!calls.some(call => call.path === "/rest/v1/rpc/create_public_booking_with_email"));
   }
 });
 

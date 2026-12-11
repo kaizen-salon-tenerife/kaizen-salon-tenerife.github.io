@@ -1,0 +1,11 @@
+.booking-email-opt-in{padding:20px;border:1px solid #d5c09b;border-radius:16px;background:#faf6ed;min-width:0}
+.booking-email-choice{display:flex;align-items:flex-start;gap:12px;cursor:pointer;min-height:48px}
+.booking-email-choice input{width:22px;height:22px;flex-shrink:0;margin:3px 0;accent-color:#776148}
+.booking-email-choice strong{display:block;color:#44372b;line-height:1.5}
+.booking-email-choice small{display:block;margin-top:6px;line-height:1.5;color:#74604e}
+.booking-email-opt-in #booking-email-details{margin-top:20px}
+.booking-email-opt-in .field{display:flex;flex-direction:column;gap:8px}
+.booking-email-opt-in input[type=email]{width:100%;min-height:50px;font-size:16px;box-sizing:border-box}
+.booking-email-opt-in p{font-size:13px;line-height:1.6;margin:12px 0 0}
+.booking-email-opt-in .booking-email-validation{color:#943d25}
+.booking-email-success{background:#edf7ef;padding:16px;border-radius:12px;overflow-wrap:anywhere}
