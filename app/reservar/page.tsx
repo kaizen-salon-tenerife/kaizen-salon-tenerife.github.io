@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import BookingDateCalendar from "../components/booking-date-calendar";
 import { groupBookingServices as groupServices } from "@/lib/service-groups";
+import { decodeNailDesign,describeNailDesign,encodeNailDesign } from "@/lib/nail-studio";
 import { validCustomerEmail } from "@/lib/customer-email";
 import "./email-opt-in.css";
 import { whatsappLink } from "@/lib/whatsapp-link";
@@ -89,6 +90,8 @@ export default function BookingPage() {
 
   useEffect(() => {
     let active = true;
+    const idea=decodeNailDesign(new URLSearchParams(window.location.search).get("diseno"));
+    if(idea){const text=`Idea de uñas: ${describeNailDesign(idea).split(".")[0]}. Diseño: https://mb-beauty.leonforge.workers.dev/disena-tus-unas?d=${encodeNailDesign(idea)}`;window.setTimeout(()=>{if(active)setNotes(current=>current||text.slice(0,400));},0);}
     fetch("/api/services")
       .then(async (response) => {
         if (!response.ok) throw new Error("Service catalog unavailable");

@@ -47,6 +47,11 @@ export default function PrivacyPage() {
           <p>Esta elección es opcional, no es una suscripción a publicidad y no afecta a tu reserva. Puedes desactivar los correos de esa reserva desde el enlace privado incluido en los mensajes, sin cancelar la cita. No compartas ese enlace. Los registros de envío permiten detectar incidencias; la aceptación de Gmail no garantiza que el mensaje aparezca en la bandeja de entrada.</p>
         </section>
         <section>
+          <h2>Diseña tus uñas</h2>
+          <p>El estudio virtual utiliza una mano genérica y no solicita ni analiza fotografías de tus manos. La simulación se realiza en tu navegador. Si pulsas «Guardar diseño», se guardan las opciones elegidas en el almacenamiento local de ese navegador. Puedes sustituirlas guardando otro diseño o eliminarlas borrando los datos del sitio en tu navegador.</p>
+          <p>El enlace para compartir contiene las opciones del diseño, sin tu nombre ni teléfono. Si eliges consultar la idea por WhatsApp, verás el mensaje preparado y decidirás si lo envías. Si reservas con esa idea, sus detalles y enlace se añaden a las notas de tu cita para que Nurme pueda consultarlos.</p>
+        </section>
+        <section>
           <h2>Tarjeta de fidelidad</h2>
           <p>La tarjeta es opcional. Al activarla, guardamos el nombre y apellidos que indiques, los sellos, las citas asociadas y las recompensas canjeadas para gestionar el programa de fidelidad. El primer sello se entrega al invitarte después de un servicio. Solo el centro puede añadir sellos y registrar canjes.</p>
           <p>La tarjeta se consulta mediante un enlace privado: quien tenga ese enlace podrá ver el nombre y el progreso de la tarjeta, pero no tu teléfono, citas, fichas ni notas internas. No lo compartas con otras personas. Activar la tarjeta no te suscribe a publicidad. Puedes solicitar a Nurme que elimine tu tarjeta.</p>

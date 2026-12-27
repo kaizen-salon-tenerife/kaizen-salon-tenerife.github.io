@@ -1,0 +1,5 @@
+"use client";
+import Link from "next/link";
+import NailHand from "./nail-hand";
+import {DEFAULT_NAIL_DESIGN} from "@/lib/nail-studio";
+export default function NailStudioTeaser(){return <section className="shell mb-nail-teaser" aria-labelledby="nail-teaser-title"><div className="mb-nail-teaser-copy"><p className="mb-eyebrow">NUEVO · TU MANICURA, A TU MANERA</p><h2 id="nail-teaser-title">Primero imagínalas.<br/><em>Después, hazlas tuyas.</em></h2><p>Prueba formas, colores y detalles en nuestra mano virtual. Inspírate en trabajos de Nurme o crea una combinación que sea muy tú.</p><Link className="mb-button" href="/disena-tus-unas">Diseña tus uñas <span aria-hidden="true">↗</span></Link><small>Sin registro. Solo ganas de probar.</small></div><Link href="/disena-tus-unas" className="mb-nail-teaser-art" aria-label="Abrir el estudio virtual de uñas"><span className="mb-nail-teaser-orbit"/><div><NailHand design={DEFAULT_NAIL_DESIGN} idPrefix="home-nail-hand"/></div><span className="mb-nail-teaser-label">Un color.<br/><em>Mil posibilidades.</em></span><span className="mb-nail-teaser-swatches" aria-hidden="true"><i/><i/><i/><i/></span></Link></section>;}
