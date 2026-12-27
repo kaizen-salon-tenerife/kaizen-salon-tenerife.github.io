@@ -37,3 +37,6 @@ Prompt de mano: fotografía editorial de una sola mano izquierda adulta, vista c
 Prompt de material: macro fotográfico de una única uña ovalada con esmalte blanco neutro, volumen convexo, textura fina y reflejo vertical de una luz de estudio; sin mano ni texto.
 
 Validar visualmente con el usuario antes de volver a incorporar los accesos a la portada.
+
+
+La revisión fotográfica fue aprobada para publicación por el usuario. Se restauran los accesos de portada y menú móvil, se elimina la etiqueta de demo y se habilita la indexación de la página.

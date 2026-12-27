@@ -6,3 +6,8 @@
 
 .mb-nail-hero-link{display:flex;align-items:center;justify-content:space-between;gap:15px;max-width:330px;margin-top:18px;padding:13px 15px;border:1px solid #d5b6ae;border-radius:10px;background:#f3e5e3;color:#82374b;font-size:12px;font-weight:600;transition:background .2s,transform .2s}.mb-nail-hero-link span{font-size:10px;font-weight:400}.mb-nail-hero-link:hover{background:#e8cfd1;transform:translateY(-2px)}
 @media(prefers-reduced-motion:reduce){.mb-nail-hero-link{transition:none}.mb-nail-hero-link:hover{transform:none}}
+
+/* Photograph stays aligned with the hand in the interactive studio. */
+.mb-nail-teaser-art{background:#e8dfd3}.mb-nail-teaser-orbit{display:none}.mb-nail-teaser-art>div{width:100%;max-width:450px;align-self:flex-start;transform:none;margin:0 0 -120px}.mb-nail-teaser-art:hover>div{transform:translateY(-5px)}
+@media(max-width:760px){.mb-nail-teaser-art>div{width:300px;max-width:none;flex-shrink:0;margin:-45px 0 -105px}.mb-nail-teaser-label{z-index:1}}
+@media(prefers-reduced-motion:reduce){.mb-nail-teaser-art:hover>div{transform:none}}

@@ -78,7 +78,7 @@ export default function NailStudio(){
   const wa=whatsappLink("34652430072",`Hola Nurme, he creado una idea para mis uñas en tu web y me gustaría consultártela.\n\n${summary}\n\nMi diseño: https://mb-beauty.leonforge.workers.dev/disena-tus-unas?d=${encoded}\n\n¿Podemos hacer algo parecido?`);
   return <main className="ns-page">
     <header className="ns-header"><Link href="/" className="ns-back">← <span>Volver al inicio</span></Link><Link href="/" className="ns-brand">MB Nurme Beauty<small>NAIL STUDIO</small></Link><Link href="/reservar" className="ns-book-top">Reservar cita ↗</Link></header>
-    <div className="ns-intro"><div><p className="ns-eyebrow">DEMO EN REVISIÓN · ESTUDIO VIRTUAL</p><h1>Tu próxima <em>obsesión.</em></h1></div><p>Prueba, combina y encuentra tu estilo.<br/>Tu manicura empieza en tu imaginación.</p></div>
+    <div className="ns-intro"><div><p className="ns-eyebrow">TU MANICURA, A TU MANERA · ESTUDIO VIRTUAL</p><h1>Tu próxima <em>obsesión.</em></h1></div><p>Prueba, combina y encuentra tu estilo.<br/>Tu manicura empieza en tu imaginación.</p></div>
     <section className="ns-workspace" aria-label="Personalizador de uñas">
       <div className="ns-preview">
         <div className="ns-preview-top"><span><i/> VISTA PREVIA</span><div><button type="button" title="Deshacer último cambio" aria-label="Deshacer último cambio" disabled={history.index===0} onClick={()=>{setHistory(h=>({...h,index:h.index-1}));setName("Tu diseño personal");setShareUrl("");}}>↶</button><button type="button" title="Rehacer cambio" aria-label="Rehacer cambio" disabled={history.index===history.items.length-1} onClick={()=>{setHistory(h=>({...h,index:h.index+1}));setName("Tu diseño personal");setShareUrl("");}}>↷</button></div></div>
