@@ -45,18 +45,26 @@ export default function NailStudio(){
     let url="";
     try{
       const source=svg.cloneNode(true) as SVGSVGElement;
-      source.setAttribute("width","1000");source.setAttribute("height","1217");
+      source.setAttribute("width","1000");source.setAttribute("height","1333");
       source.querySelectorAll('[role="button"]').forEach(n=>{n.removeAttribute("role");n.removeAttribute("tabindex");});
       source.querySelectorAll('g[aria-pressed] > path').forEach(n=>{n.setAttribute("stroke","#865944");n.setAttribute("stroke-width","1");n.setAttribute("stroke-opacity",".3");});
+      source.querySelectorAll('.ns-selection-ring').forEach(n=>n.remove());
+      await Promise.all(Array.from(source.querySelectorAll('image')).map(async node=>{
+        const href=node.getAttribute('href');if(!href)return;
+        const response=await fetch(href);if(!response.ok)throw new Error('Image unavailable');
+        const blob=await response.blob();
+        const data=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(reader.error);reader.readAsDataURL(blob);});
+        node.setAttribute('href',data);
+      }));
       url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(source)],{type:"image/svg+xml;charset=utf-8"}));
       const img=new Image();img.src=url;await img.decode();
-      const canvas=document.createElement("canvas");canvas.width=1200;canvas.height=1540;
+      const canvas=document.createElement("canvas");canvas.width=1200;canvas.height=1690;
       const ctx=canvas.getContext("2d");if(!ctx)throw new Error("Canvas unavailable");
-      ctx.fillStyle="#f5efe5";ctx.fillRect(0,0,1200,1540);ctx.fillStyle="#71593b";ctx.font="22px Arial";ctx.fillText("MB NURME BEAUTY / NAIL STUDIO",70,65);ctx.font="52px Georgia";ctx.fillStyle="#302720";ctx.fillText("Mi próxima manicura",70,135);
-      ctx.drawImage(img,100,165,1000,1217);
+      ctx.fillStyle="#f5efe5";ctx.fillRect(0,0,1200,1690);ctx.fillStyle="#71593b";ctx.font="22px Arial";ctx.fillText("MB NURME BEAUTY / NAIL STUDIO",70,65);ctx.font="52px Georgia";ctx.fillStyle="#302720";ctx.fillText("Mi próxima manicura",70,135);
+      ctx.drawImage(img,100,165,1000,1333);
       ctx.font="22px Arial";ctx.fillStyle="#71593b";
       const line=`${manicureTypes.find(t=>t.id===design.manicure)!.name} · ${nailShapes.find(s=>s.id===design.shape)!.name} · ${nailLengths.find(s=>s.id===design.length)!.name} · ${nailFinishes.find(s=>s.id===design.finish)!.name}`;
-      ctx.fillText(line,70,1410);ctx.font="18px Arial";ctx.fillText("Simulación ilustrada · Consulta los detalles de tu idea con Nurme.",70,1460);
+      ctx.fillText(line,70,1560);ctx.font="18px Arial";ctx.fillText("Simulación orientativa · Consulta los detalles de tu idea con Nurme.",70,1610);
       const blob=await new Promise<Blob|null>(resolve=>canvas.toBlob(resolve,"image/png"));if(!blob)throw new Error("Export failed");
       const output=URL.createObjectURL(blob),a=document.createElement("a");a.href=output;a.download="mi-manicura-mb-nurme-beauty.png";a.click();window.setTimeout(()=>URL.revokeObjectURL(output),3000);
       setMessage("Imagen preparada. Puedes guardarla y enseñársela a Nurme.");
@@ -70,13 +78,13 @@ export default function NailStudio(){
   const wa=whatsappLink("34652430072",`Hola Nurme, he creado una idea para mis uñas en tu web y me gustaría consultártela.\n\n${summary}\n\nMi diseño: https://mb-beauty.leonforge.workers.dev/disena-tus-unas?d=${encoded}\n\n¿Podemos hacer algo parecido?`);
   return <main className="ns-page">
     <header className="ns-header"><Link href="/" className="ns-back">← <span>Volver al inicio</span></Link><Link href="/" className="ns-brand">MB Nurme Beauty<small>NAIL STUDIO</small></Link><Link href="/reservar" className="ns-book-top">Reservar cita ↗</Link></header>
-    <div className="ns-intro"><div><p className="ns-eyebrow">UN POCO DE COLOR. MUCHO DE TI.</p><h1>Tu próxima <em>obsesión.</em></h1></div><p>Prueba, combina y encuentra tu estilo.<br/>Tu manicura empieza en tu imaginación.</p></div>
+    <div className="ns-intro"><div><p className="ns-eyebrow">DEMO EN REVISIÓN · ESTUDIO VIRTUAL</p><h1>Tu próxima <em>obsesión.</em></h1></div><p>Prueba, combina y encuentra tu estilo.<br/>Tu manicura empieza en tu imaginación.</p></div>
     <section className="ns-workspace" aria-label="Personalizador de uñas">
       <div className="ns-preview">
-        <div className="ns-preview-top"><span><i/> VISTA EN DIRECTO</span><div><button type="button" title="Deshacer último cambio" aria-label="Deshacer último cambio" disabled={history.index===0} onClick={()=>{setHistory(h=>({...h,index:h.index-1}));setName("Tu diseño personal");setShareUrl("");}}>↶</button><button type="button" title="Rehacer cambio" aria-label="Rehacer cambio" disabled={history.index===history.items.length-1} onClick={()=>{setHistory(h=>({...h,index:h.index+1}));setName("Tu diseño personal");setShareUrl("");}}>↷</button></div></div>
+        <div className="ns-preview-top"><span><i/> VISTA PREVIA</span><div><button type="button" title="Deshacer último cambio" aria-label="Deshacer último cambio" disabled={history.index===0} onClick={()=>{setHistory(h=>({...h,index:h.index-1}));setName("Tu diseño personal");setShareUrl("");}}>↶</button><button type="button" title="Rehacer cambio" aria-label="Rehacer cambio" disabled={history.index===history.items.length-1} onClick={()=>{setHistory(h=>({...h,index:h.index+1}));setName("Tu diseño personal");setShareUrl("");}}>↷</button></div></div>
         <div className="ns-stage"><div className="ns-stage-orbit"/><div ref={art} className="ns-hand-wrap"><NailHand design={design} selected={selected} onSelect={i=>{setSelected(i);setTab("color");}}/></div><span className="ns-stage-note">Hecho a tu gusto.<br/><em>Como tú.</em></span></div>
         <div className="ns-preview-bottom"><div><small>TU COMBINACIÓN</small><h2>{name}</h2></div><span>{nailShapes.find(s=>s.id===design.shape)?.name}<br/>{nailFinishes.find(s=>s.id===design.finish)?.name}</span></div>
-        <p className="ns-simulation">Toca una uña para personalizarla. Vista ilustrada orientativa.</p>
+        <p className="ns-simulation">Toca una uña para personalizarla. Simulación orientativa sobre una mano generada.</p>
       </div>
       <div className="ns-controls">
         <div className="ns-controls-heading"><p className="ns-eyebrow">EL ESTILO LO PONES TÚ</p><h2>Hazlo tuyo.</h2><p>Empieza por la forma. Después, juega con el color.</p></div>
