@@ -37,7 +37,7 @@ export default function NailHand({design,selected=-1,onSelect,idPrefix}:{design:
         <path d={outline} fill="none" stroke={selected===i?"#b08b49":"#865944"} strokeWidth={selected===i?6:1} strokeOpacity={selected===i?.9:.3}/>
         <g clipPath={`url(#${uid}-clip-${i})`}>
           <path d={outline} fill={n.pattern==="ombre"?`url(#${uid}-ombre-${i})`:n.color}/>
-          {n.pattern==="french"&&<path d={`M-32 ${-h+21}Q0 ${-h+43} 32 ${-h+21}V-130H-32Z`} fill={design.accent}/>} 
+          {n.pattern==="french"&&<path d={`M-32 ${-h+21}Q0 ${-h+43} 32 ${-h+21}V-130H-32Z`} fill={design.accent}/>}
           {n.pattern==="dots"&&Array.from({length:9},(_,j)=><circle key={j} cx={(j%3-1)*15} cy={-12-Math.floor(j/3)*22} r="2.7" fill={design.accent}/>)}
           {n.pattern==="flower"&&[-.3,-.74].map((pos,j)=><g key={pos} transform={`translate(${j?-7:7},${h*pos})`} fill={design.accent}>{Array.from({length:5},(_,k)=><ellipse key={k} rx="3.4" ry="6" transform={`rotate(${k*72}) translate(0 -5)`}/>)}<circle r="2.6" fill="#bd985b"/></g>)}
           {n.pattern==="stars"&&[-.25,-.64].map((pos,j)=><path key={pos} d="M0-9 2-2 9 0 2 2 0 9-2 2-9 0-2-2Z" transform={`translate(${j?-7:6} ${h*pos}) scale(${j?1:.6})`} fill={design.accent}/>)}
