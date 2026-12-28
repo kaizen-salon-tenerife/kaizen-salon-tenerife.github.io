@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import ts from 'typescript';
 const code=ts.transpileModule(await readFile(new URL('../lib/nail-studio.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
-const {DEFAULT_NAIL_DESIGN,decodeNailDesign,describeNailDesign,encodeNailDesign,presetNailDesign,referenceNailDesign,validNailDesign,nailPresets,realNailReferences}=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'));
+const {DEFAULT_NAIL_DESIGN,decodeNailDesign,describeNailDesign,encodeNailDesign,presetNailDesign,referenceNailDesign,validNailDesign,salonMaterial,nailPresets,realNailReferences}=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'));
 test('shared designs preserve per-finger styles, technique, XL length, finish and reference without hand customization',()=>{
  const d={...referenceNailDesign(3,'softgel'),length:'xl',nails:DEFAULT_NAIL_DESIGN.nails.map((n,i)=>({...n,color:i===1?'#123456':n.color}))};
  assert.deepEqual(decodeNailDesign(encodeNailDesign(d)),d);
@@ -20,4 +20,25 @@ test('all inspiration presets and real-photo templates create distinct, editable
  for(let i=0;i<nailPresets.length;i++){const d=presetNailDesign(i,'acrylic');assert.equal(d.manicure,'acrylic');assert.ok(validNailDesign(d));assert.deepEqual(decodeNailDesign(encodeNailDesign(d)),d);assert.equal(new Set(d.nails).size,5);}
  for(let i=0;i<realNailReferences.length;i++){const d=referenceNailDesign(i);assert.ok(validNailDesign(d));assert.equal(d.reference,i);assert.deepEqual(decodeNailDesign(encodeNailDesign(d)),d);}
  assert.notEqual(encodeNailDesign(referenceNailDesign(0)),encodeNailDesign(referenceNailDesign(1)));
+});
+
+
+test('photo details survive resizing and only the edited finger switches material',()=>{
+ for(let ref=0;ref<4;ref++){
+   const d=decodeNailDesign(encodeNailDesign({...referenceNailDesign(ref),shape:'coffin',length:'xl'}));
+   for(let finger=0;finger<5;finger++)assert.deepEqual(salonMaterial(d,finger),{row:ref,tint:false});
+   d.nails[2].color='#343434';
+   assert.deepEqual(salonMaterial(d,2),ref<2?{row:ref,tint:true}:null);
+   assert.deepEqual(salonMaterial(d,1),{row:ref,tint:false});
+   d.finish='matte';
+   assert.equal(salonMaterial(d,1),null);
+ }
+ const french=referenceNailDesign(3);
+ french.accent='#ffb3da';
+ assert.equal(salonMaterial(french,0),null);
+ for(const [ref,finish] of ['glitter','pearl'].entries()){
+   const old={...referenceNailDesign(ref),finish};
+   assert.deepEqual(decodeNailDesign(encodeNailDesign(old)),old);
+   assert.equal(salonMaterial(old,0),null);
+ }
 });
