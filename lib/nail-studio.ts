@@ -9,6 +9,8 @@ export const nailColors = [
   {name:"Coral",color:"#e78372"},{name:"Melocotón",color:"#ecc1a7"},{name:"Fucsia",color:"#c42b7a"},{name:"Malva",color:"#967c9c"},
   {name:"Lavanda",color:"#beb0db"},{name:"Azul cielo",color:"#92bdd2"},{name:"Azul noche",color:"#293d68"},{name:"Pistacho",color:"#a5b789"},
   {name:"Oliva",color:"#6b7556"},{name:"Esmeralda",color:"#256657"},{name:"Negro",color:"#29262b"},{name:"Dorado",color:"#ba9658"},
+  {name:"Rosa porcelana",color:"#f2d9cf"},{name:"Rosa té",color:"#b56c76"},{name:"Frambuesa",color:"#bd1546"},{name:"Granate",color:"#6c1127"},{name:"Ciruela",color:"#4c203c"},
+  {name:"Arena",color:"#dbc0a3"},{name:"Moka",color:"#8c6258"},{name:"Salvia",color:"#84998c"},{name:"Verde botella",color:"#084634"},{name:"Azul tinta",color:"#15253d"},
 ] as const;
 export const fingerNames = ["Pulgar","Índice","Corazón","Anular","Meñique"] as const;
 export type NailStyle = { color:string; pattern:typeof nailPatterns[number]["id"] };

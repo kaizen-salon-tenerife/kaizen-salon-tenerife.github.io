@@ -1,58 +1,159 @@
 import {useId} from "react";
-import {fingerNames, type NailDesign} from "@/lib/nail-studio";
+import {fingerNames, type NailDesign, type NailStyle} from "@/lib/nail-studio";
+
+// Local origin is the centre of the cuticle. Measurements use the 1086 × 1448 base.
+// The five 100px cells of the light atlas retain the original camera perspective.
+const fingers = [
+  {x:165,y:811,angle:-26,sx:.89,sy:1,sourceX:90,sourceY:675,sourceHeight:144,light:10},
+  {x:349,y:421,angle:-4,sx:1,sy:.95,sourceX:310,sourceY:272,sourceHeight:143,light:-4},
+  {x:531,y:353,angle:2.6,sx:1.04,sy:1,sourceX:497,sourceY:190,sourceHeight:157,light:-7},
+  {x:675,y:426,angle:5.8,sx:.96,sy:.96,sourceX:646,sourceY:270,sourceHeight:150,light:-7},
+  {x:816,y:597,angle:8,sx:.78,sy:.82,sourceX:791,sourceY:474,sourceHeight:119,light:-8},
+];
+
+const lengths = {short:89,medium:108,long:132,xl:158};
+
+// All shapes share the nail bed. Only the free edge changes with length.
+// The thumb is viewed obliquely: its far side disappears under the lateral fold.
+function contour(shape:NailDesign["shape"], h:number, thumb=false) {
+  const bed=thumb
+    ? "M-29 -44 C-28 -29 -26 -7 -21 1 C-15 9 10 5 21 -5 C31 -14 31 -31 30 -44"
+    : "M-30 -44 C-30 -29 -30 -15 -24 -8 C-16 2 15 3 24 -8 C30 -15 30 -29 30 -44";
+  const tip=-h, side=-44-(h-44)*.48;
+  switch(shape){
+    case "square": return bed+` C30 ${side} 29 ${tip+10} 28 ${tip+5} Q28 ${tip+1} 23 ${tip+1} Q0 ${tip-1} -23 ${tip+1} Q-28 ${tip+1} -28 ${tip+5} C-29 ${tip+10} -30 ${side} -30 -44Z`;
+    case "coffin": return bed+` C30 ${side} 21 ${tip+15} 18 ${tip+5} Q17 ${tip+1} 13 ${tip+1} Q0 ${tip-1} -13 ${tip+1} Q-17 ${tip+1} -18 ${tip+5} C-21 ${tip+15} -30 ${side} -30 -44Z`;
+    case "oval": return bed+` C30 ${tip+23} 25 ${tip} 0 ${tip} C-25 ${tip} -30 ${tip+23} -30 -44Z`;
+    case "almond": return bed+` C30 ${side} 12 ${tip} 0 ${tip} C-12 ${tip} -30 ${side} -30 -44Z`;
+    case "stiletto": return bed+` C30 ${side+2} 12 ${tip+17} 2 ${tip-1} Q0 ${tip-6} -2 ${tip-1} C-12 ${tip+17} -30 ${side+2} -30 -44Z`;
+  }
+}
 
 export function nailOutline(shape:NailDesign["shape"],length:NailDesign["length"]) {
-  const h={short:54,medium:76,long:102,xl:124}[length];
-  if(shape==="square")return `M-22 0 Q0 12 22 0 L24 ${-h+7} Q24 ${-h} 17 ${-h} L-17 ${-h} Q-24 ${-h} -24 ${-h+7}Z`;
-  if(shape==="coffin")return `M-22 0 Q0 12 22 0 L17 ${-h+2} Q0 ${-h-4} -17 ${-h+2}Z`;
-  if(shape==="stiletto")return `M-22 0 Q0 12 22 0 Q26 ${-h*.4} 0 ${-h-9} Q-26 ${-h*.4} -22 0Z`;
-  if(shape==="oval")return `M-22 0 Q0 12 22 0 C31 ${-h*.7} 17 ${-h} 0 ${-h} C-17 ${-h} -31 ${-h*.7} -22 0Z`;
-  return `M-21 0 C-12 9 12 9 21 0 C25 ${-h*.28} 23 ${-h*.56} 14 ${-h*.8} C8 ${-h*.98} 3 ${-h-3} 0 ${-h-3} C-3 ${-h-3} -8 ${-h*.98} -14 ${-h*.8} C-23 ${-h*.56} -25 ${-h*.28} -21 0Z`;
+  return contour(shape,lengths[length]);
 }
-// Fixed photographic hand: nail anchors follow the visible cuticle, never the fingertip.
-const placement=[{x:158,y:803,r:-36,s:1.48},{x:350,y:412,r:-7,s:1.38},{x:531,y:347,r:2,s:1.4},{x:674,y:420,r:7,s:1.32},{x:816,y:592,r:16,s:1.03}];
-function lacquerChannel(hex:string,channel:number){
-  const value=parseInt(hex.slice(1+channel*2,3+channel*2),16)/255;
-  return [0,value*.08,value*.16,value*.25,value*.35,value*.48,value*.62,value*.76,value*.88,value,1].join(" ");
-}
-export default function NailHand({design,selected=-1,onSelect,idPrefix}:{design:NailDesign;selected?:number;onSelect?:(i:number)=>void;idPrefix?:string}) {
-  const reactId=useId().replaceAll(":","");
-  const uid=idPrefix??`hand-${reactId}`;
-  const outline=nailOutline(design.shape,design.length);
-  return <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1086 1448" className="nail-hand" role={onSelect?"group":"img"} aria-label="Simulación de manicura sobre una mano de aspecto fotográfico">
-    <defs>
-      <linearGradient id={`${uid}-curve`}><stop stopColor="#150b14" stopOpacity=".42"/><stop offset=".14" stopColor="#fff" stopOpacity=".08"/><stop offset=".34" stopColor="#fff" stopOpacity=".19"/><stop offset=".6" stopColor="#fff" stopOpacity="0"/><stop offset=".86" stopColor="#140813" stopOpacity=".12"/><stop offset="1" stopColor="#140813" stopOpacity=".42"/></linearGradient>
-      <linearGradient id={`${uid}-pearl`} x1="0" y1="0" x2="1" y2="1"><stop stopColor="#fff" stopOpacity=".12"/><stop offset=".35" stopColor="#fff" stopOpacity=".7"/><stop offset=".56" stopColor="#dcb8e6" stopOpacity=".18"/><stop offset=".8" stopColor="#fff1bb" stopOpacity=".6"/><stop offset="1" stopColor="#fff" stopOpacity=".08"/></linearGradient>
-      <filter id={`${uid}-contact`} x="-40%" y="-30%" width="180%" height="180%"><feDropShadow dx="1.5" dy="2" stdDeviation="1.7" floodColor="#48291f" floodOpacity=".35"/></filter>
-      <filter id={`${uid}-softbox`}><feGaussianBlur stdDeviation=".9"/></filter>
-      {design.nails.map((n,i)=><g key={i}>
-        <linearGradient id={`${uid}-ombre-${i}`} x1="0" y1="1" x2="0" y2="0"><stop stopColor={n.color}/><stop offset=".85" stopColor={design.accent}/></linearGradient>
-        <filter id={`${uid}-enamel-${i}`} colorInterpolationFilters="sRGB"><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncR type="table" tableValues={lacquerChannel(n.color,0)}/><feFuncG type="table" tableValues={lacquerChannel(n.color,1)}/><feFuncB type="table" tableValues={lacquerChannel(n.color,2)}/></feComponentTransfer></filter>
-      </g>)}
-    </defs>
-    <image href="/brand/nail-studio/hand-photo-v2.webp" x="0" y="0" width="1086" height="1448"/>
-    {design.nails.map((n,i)=>{const p=placement[i],h={short:54,medium:76,long:102,xl:124}[design.length];return <g key={i} transform={`translate(${p.x} ${p.y}) rotate(${p.r}) scale(${p.s})`} role={onSelect?"button":undefined} tabIndex={onSelect?0:undefined} aria-label={onSelect?`Personalizar ${fingerNames[i].toLowerCase()}`:undefined} aria-pressed={onSelect?selected===i:undefined} onClick={()=>onSelect?.(i)} onKeyDown={e=>{if(onSelect&&(e.key==="Enter"||e.key===" ")){e.preventDefault();onSelect(i);}}} style={{cursor:onSelect?"pointer":undefined,outline:"none"}} className="nail-finger">
-      <title>{fingerNames[i]}</title>
-      <defs><clipPath id={`${uid}-clip-${i}`}><path d={outline}/></clipPath></defs>
-      <path d={outline} fill={n.color} filter={`url(#${uid}-contact)`}/>
-      <g clipPath={`url(#${uid}-clip-${i})`}>
-        <path d={outline} fill={n.pattern==="ombre"?`url(#${uid}-ombre-${i})`:n.color}/>
-        {design.finish!=="matte"&&n.pattern!=="ombre"&&<image href="/brand/nail-studio/lacquer-material-v2.webp" x="-25" y={-h-5} width="50" height={h+13} preserveAspectRatio="none" filter={`url(#${uid}-enamel-${i})`}/>}
-          {n.pattern==="french"&&<path d={`M-32 ${-h+11}Q0 ${-h+31} 32 ${-h+11}V-170H-32Z`} fill={design.accent}/>}
-          {n.pattern==="dots"&&Array.from({length:9},(_,j)=><circle key={j} cx={(j%3-1)*15} cy={-12-Math.floor(j/3)*22} r="2.7" fill={design.accent}/>)}
-          {n.pattern==="flower"&&[-.3,-.74].map((pos,j)=><g key={pos} transform={`translate(${j?-7:7},${h*pos})`} fill={design.accent}>{Array.from({length:5},(_,k)=><ellipse key={k} rx="3.4" ry="6" transform={`rotate(${k*72}) translate(0 -5)`}/>)}<circle r="2.6" fill="#bd985b"/></g>)}
-          {n.pattern==="stars"&&[-.25,-.64].map((pos,j)=><path key={pos} d="M0-9 2-2 9 0 2 2 0 9-2 2-9 0-2-2Z" transform={`translate(${j?-7:6} ${h*pos}) scale(${j?1:.6})`} fill={design.accent}/>)}
-          {n.pattern==="snow"&&<g transform={`translate(0 ${-h*.5})`} stroke={design.accent} strokeWidth="1.6" strokeLinecap="round">{Array.from({length:6},(_,j)=><path key={j} d="M0 0V-18m0 8-5-5m5 5 5-5" transform={`rotate(${j*60})`}/>)}</g>}
-          {n.pattern==="bow"&&<g transform={`translate(0 ${-h*.5})`} fill="none" stroke={design.accent} strokeWidth="2"><path d="M0 0C-25-3-18-24 0 0C25-3 18-24 0 0L-10 21M0 0 10 21"/><circle r="2" fill={design.accent}/></g>}
-          {n.pattern==="stripes"&&[-1,0,1].map(j=><path key={j} d={`M-30 ${-h*.35+j*20}Q0 ${-h*.7+j*20} 30 ${-h*.4+j*20}`} fill="none" stroke={design.accent} strokeWidth="4"/>)}
 
-        <path d={outline} fill={`url(#${uid}-curve)`}/>
-        {design.finish==="pearl"&&<path d={outline} fill={`url(#${uid}-pearl)`}/>}
-        {design.finish==="glitter"&&Array.from({length:110},(_,j)=><circle key={j} cx={((j*17)%47)-23} cy={-((j*23)%(h+5))} r={j%5===0?.48:.23} fill={j%2?"#fff5cd":"#f9d6a5"} opacity={.35+(j%4)*.13}/>)}
-        {design.finish!=="matte"&&<path d={`M-10 -9C-14 ${-h*.35} -13 ${-h*.7} -8 ${-h*.85}`} fill="none" stroke="#fff" strokeWidth="3.5" strokeLinecap="round" opacity=".37" filter={`url(#${uid}-softbox)`}/>}
-        <path d="M-20 1Q0 10 20 1" fill="none" stroke="#fff3e8" strokeWidth=".65" opacity=".55"/>
-      </g>
-      {selected===i&&<path className="ns-selection-ring" d={outline} fill="none" stroke="#e9c780" strokeWidth="1.8" strokeDasharray="3 3"/>}
-    </g>;})}
+function Decoration({pattern,h,accent,index}:{pattern:NailStyle["pattern"];h:number;accent:string;index:number}) {
+  const y=-h*.52;
+  switch(pattern){
+    case "solid": case "ombre": return null;
+    case "french": {
+      const centre=-h*.82;
+      return <path fill={accent} d={`M-32 -170H32V${centre+33}C25 ${centre+14} 19 ${centre} 0 ${centre}S-25 ${centre+14} -32 ${centre+33}Z`}/>;
+    }
+    case "flower": return <g fill={accent}>
+      {[-.32,-.65].map((pos,j)=><g key={pos} transform={`translate(${j?-7:8} ${h*pos}) rotate(${index*27+j*34}) scale(${j?1:.69})`}>
+        {Array.from({length:5},(_,k)=><path key={k} transform={`rotate(${k*72})`} d="M0 0C-2-2-8-10-3-13Q0-15 3-13C8-10 2-2 0 0" opacity=".92"/>)}
+        <circle r="3" fill="#ae6b2e"/><circle cx="-.7" cy="-.6" r="2" fill="#ffe2a0"/>
+      </g>)}
+      <circle cx="14" cy={y-4} r="1.5"/><circle cx="-11" cy={y+15} r="1"/>
+    </g>;
+    case "dots": return <g fill={accent}>{Array.from({length:Math.floor(h/17)*3},(_,j)=>
+      <circle key={j} cx={(j%3-1)*16} cy={-15-Math.floor(j/3)*17-(j%3===1?8:0)} r="2.5"/>)}</g>;
+    case "stars": return <g fill={accent}>{[-.26,-.59,-.76].map((pos,j)=>
+      <path key={pos} d="M0-15Q1-1 11 0Q1 1 0 15Q-1 1-11 0Q-1-1 0-15Z" transform={`translate(${j===1?-8:8} ${h*pos}) scale(${j===1?1:.58})`}/>)}</g>;
+    case "snow": return <g transform={`translate(0 ${y})`} stroke={accent} strokeWidth="1.6" strokeLinecap="round">{Array.from({length:6},(_,j)=><path key={j} d="M0 0V-21m0 7-5-5m5 5 5-5M-4-10L0-6L4-10" transform={`rotate(${j*60})`}/>)}</g>;
+    case "bow": return <g transform={`translate(0 ${y}) rotate(-12)`} fill="none" stroke={accent} strokeWidth="2.5"><path d="M0 0C-28-3-21-26 0 0C28-3 21-26 0 0Q3 13 14 21M0 0Q-1 14-13 25"/><circle r="2" fill={accent}/></g>;
+    case "stripes": return <g fill="none" stroke={accent}>{[-1,0,1].map(j=><path key={j} d={`M-34 ${y+j*13+10} C-12 ${y+j*13+9} -2 ${y+j*13-18} 34 ${y+j*13-10}`} strokeWidth={j===0?5:2}/>)}</g>;
+  }
+}
+
+function Lighting({uid}:{uid:string}) {
+  return <defs>
+    <image id={uid+"-atlas"} href="/brand/nail-studio/gel-reflections.webp" width="500" height="170"/>
+    {/* Neutral highlights from the red channel of the emerald manicure. */}
+    <filter id={uid+"-window"} colorInterpolationFilters="sRGB">
+      <feColorMatrix values="0 0 0 0 1  0 0 0 0 .99  0 0 0 0 .97  1.15 0 0 0 -.046"/>
+    </filter>
+    <filter id={uid+"-shadow"} x="-40%" y="-30%" width="180%" height="170%">
+      <feDropShadow dx="1.6" dy="2.1" stdDeviation="2.5" floodColor="#4a2010" floodOpacity=".42"/>
+    </filter>
+    <filter id={uid+"-soft"} x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.1"/></filter>
+    <linearGradient id={uid+"-volume"}>
+      <stop stopColor="#19090b" stopOpacity=".4"/><stop offset=".09" stopColor="#200812" stopOpacity=".14"/>
+      <stop offset=".27" stopColor="#fff" stopOpacity=".035"/><stop offset=".47" stopColor="#fff" stopOpacity="0"/>
+      <stop offset=".7" stopColor="#240511" stopOpacity=".05"/><stop offset=".91" stopColor="#140412" stopOpacity=".3"/>
+      <stop offset="1" stopColor="#291310" stopOpacity=".49"/>
+    </linearGradient>
+    <radialGradient id={uid+"-dome"} cx=".43" cy=".29" r=".75">
+      <stop stopColor="#fff" stopOpacity=".09"/><stop offset=".52" stopColor="#fff" stopOpacity="0"/>
+      <stop offset=".92" stopColor="#260813" stopOpacity=".14"/><stop offset="1" stopColor="#551c12" stopOpacity=".32"/>
+    </radialGradient>
+    <linearGradient id={uid+"-pearl"} x1="0" x2="1" y1=".15" y2=".84">
+      <stop stopColor="#fee5a4" stopOpacity=".25"/><stop offset=".27" stopColor="#ae91c9" stopOpacity=".24"/>
+      <stop offset=".42" stopColor="#ffd5ed" stopOpacity=".46"/><stop offset=".52" stopColor="#fffde1" stopOpacity=".76"/>
+      <stop offset=".69" stopColor="#afebff" stopOpacity=".25"/><stop offset=".95" stopColor="#d58593" stopOpacity=".08"/>
+    </linearGradient>
+    <pattern id={uid+"-flecks"} width="39" height="53" patternUnits="userSpaceOnUse">
+      {Array.from({length:135},(_,i)=><circle key={i} cx={(i*71.73)%39} cy={(i*i*13.9)%53}
+        r={i%13===0?1.13:.35+(i%6)*.07} opacity={.3+(i%7)*.09} fill={["#fffad9","#fff","#471b12","#ffcb7c"][i%4]}/>)}
+    </pattern>
+  </defs>;
+}
+
+function Nail({index,design,uid}:{index:number;design:NailDesign;uid:string}) {
+  const {finish,shape,accent}=design;
+  const {color,pattern}=design.nails[index];
+  const finger=fingers[index], h=lengths[design.length];
+  const path=contour(shape,h,index===0);
+  const local=uid+"-"+index;
+  const paint=(name:string)=>`url(#${uid}-${name})`;
+  const narrow=shape==="stiletto"||shape==="almond";
+  const matte=finish==="matte";
+  const centre=finger.light;
+  const offset=finger.sourceX-index*100-finger.x;
+  const scaleY=(h-(narrow?14:3))/finger.sourceHeight;
+  return <>
+    <defs>
+      <clipPath id={local+"-clip"}><path d={path}/></clipPath>
+      <linearGradient id={local+"-fade"} x1="0" y1="1" x2=".12" y2="0">
+        <stop stopColor={color}/><stop offset=".22" stopColor={color}/><stop offset=".94" stopColor={accent}/>
+      </linearGradient>
+      <clipPath id={local+"-highlight"}>
+        <rect x={centre-9} y={-h+(narrow?17:10)} width={index===0?16:18} height={h*.69} rx="6"/>
+      </clipPath>
+    </defs>
+    <path d={path} fill={color} filter={paint("shadow")}/>
+    <g clipPath={`url(#${local}-clip)`}>
+      <path d={path} fill={pattern==="ombre"?`url(#${local}-fade)`:color}/>
+      <Decoration pattern={pattern} accent={accent} h={h} index={index}/>
+      {finish==="glitter"&&<path d={path} fill={paint("flecks")}/>}
+      {finish==="pearl"&&<path d={path} fill={paint("pearl")}/>}
+      <path d={path} fill={paint("volume")} transform={index===0?"scale(-1 1)":undefined} opacity={matte ? .63 : 1}/>
+      <path d={path} fill={paint("dome")}/>
+      <path d={path} stroke="#200509" strokeOpacity=".29" strokeWidth="4" fill="none" filter={paint("soft")}/>
+      <path d={path} stroke="#ffe0bd" strokeOpacity=".38" strokeWidth="1.8" fill="none"/>
+      <ellipse cx={centre} cy={-h*.59} rx={matte?14:9} ry={h*.32} fill="#fff" opacity={matte ? .09 : .075} filter={paint("soft")}/>
+      {!matte&&<g clipPath={`url(#${local}-highlight)`} opacity={finish==="pearl" ? .67 : .93}>
+        <g transform={`scale(${(narrow ? .79 : 1)/finger.sx} ${scaleY}) rotate(${-finger.angle}) translate(${offset} ${finger.sourceY-finger.y})`}>
+          <use href={"#"+uid+"-atlas"} filter={paint("window")}/>
+        </g>
+      </g>}
+    </g>
+  </>;
+}
+
+export default function NailHand({design,selected=-1,onSelect,idPrefix,detail=false}:{
+  design:NailDesign;selected?:number;onSelect?:(i:number)=>void;idPrefix?:string;detail?:boolean
+}) {
+  const reactId=useId().replace(/[^a-zA-Z0-9_-]/g,"");
+  const uid=idPrefix??"hand-"+reactId;
+  const focus=fingers[selected<0?2:selected];
+  const box=detail?`${Math.max(0,focus.x-174)} ${focus.y-227} 348 464`:"0 0 1086 1448";
+  return <svg xmlns="http://www.w3.org/2000/svg" viewBox={box} className="nail-hand" role={onSelect?"group":"img"} aria-label="Simulación de manicura sobre una mano de aspecto fotográfico">
+    <Lighting uid={uid}/>
+    <image href="/brand/nail-studio/hand-photo-v2.webp" width="1086" height="1448"/>
+    {fingers.map((f,i)=>
+      <g key={i} transform={`translate(${f.x} ${f.y}) rotate(${f.angle}) scale(${f.sx} ${f.sy})`}
+        role={onSelect?"button":undefined} tabIndex={onSelect?detail?-1:0:undefined}
+        aria-label={onSelect?`Personalizar ${fingerNames[i].toLowerCase()}`:undefined}
+        aria-pressed={onSelect?selected===i:undefined} onClick={()=>onSelect?.(i)}
+        onKeyDown={e=>{if(onSelect&&(e.key==="Enter"||e.key===" ")){e.preventDefault();onSelect(i);}}}
+        style={{cursor:onSelect?"pointer":undefined,outline:"none"}} className="nail-finger">
+        <title>{fingerNames[i]}</title>
+        {onSelect&&<rect x="-52" y={-lengths[design.length]-14} width="104" height={lengths[design.length]+42} fill="transparent"/>}
+        <Nail index={i} design={design} uid={uid}/>
+        {selected===i&&<g className="ns-selection-ring"><circle cy="20" r="8" fill="#762b42" stroke="#fff" strokeWidth="3"/></g>}
+      </g>)}
   </svg>;
 }
