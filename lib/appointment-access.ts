@@ -26,14 +26,18 @@ export async function hasAppointmentConflict({
   });
   if (excludingId) appointmentParams.set("id", `neq.${excludingId}`);
   const blockParams = new URLSearchParams({
-    select: "id",
+    select: "professional_key",
     starts_at: `lt.${endsAt}`,
     ends_at: `gt.${startsAt}`,
     or: `(professional_key.eq.${professionalKey},professional_key.is.null)`,
   });
   const [appointments, blocks] = await Promise.all([
     supabaseRequest<Array<{ id: string }>>(`/rest/v1/appointments?${appointmentParams}`, { accessToken }),
-    supabaseRequest<Array<{ id: string }>>(`/rest/v1/schedule_blocks?${blockParams}`, { accessToken }),
+    supabaseRequest<Array<{ professional_key: string | null }>>(`/rest/v1/rpc/schedule_intervals?${blockParams}`, {
+      accessToken, method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ p_day: startsAt.slice(0, 10) }),
+    }),
   ]);
   return { appointment: appointments.length > 0, block: blocks.length > 0 };
 }

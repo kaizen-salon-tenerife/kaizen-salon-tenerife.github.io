@@ -9,6 +9,8 @@ const service = { id: "manicure-tradicional", name: "Manicura tradicional", cate
 const appointment = { id: "fixture-appointment", client_id: "fixture-client", professional_key: "nurme", service_name: "Manicura tradicional", starts_at: "2099-10-08T10:00:00", ends_at: "2099-10-08T10:30:00", status: "confirmed", notes: "", status_reason: "", completed_at: null, booking_request_id: null };
 const client = { id: "fixture-client", name: "Clienta de prueba", phone: "", email: "", notes: "", primary_professional_key: "nurme", is_test: true, is_blocked: false, block_reason: "", blocked_at: null };
 let conflict = false;
+let blockedTime = false;
+const ruleId = "abcd1234-1111-4111-8111-111111111111";
 let hiddenAppointment = false;
 const calls = [];
 const createdServices = [];
@@ -46,6 +48,13 @@ globalThis.fetch = async (input, options = {}) => {
   if (url.pathname === "/rest/v1/client_professionals") return Response.json([]);
   if (url.pathname === "/rest/v1/rpc/booking_busy_intervals") return Response.json([]);
   if (url.pathname === "/rest/v1/rpc/create_public_booking_with_email") return Response.json({ ok: true, reference: "fixture-booking", appointmentCount: 1 });
+  if (url.pathname === "/rest/v1/rpc/schedule_intervals") return Response.json(blockedTime ? [{ professional_key: "nurme" }] : []);
+  if (url.pathname === "/rest/v1/rpc/skip_schedule_date") return Response.json(true);
+  if (url.pathname === "/rest/v1/schedule_rules") {
+    if (options.method === "POST") return Response.json([{ ...JSON.parse(options.body), id: ruleId, excluded_dates: [] }]);
+    if (options.method === "DELETE") return Response.json([{ id: ruleId }]);
+    return Response.json([]);
+  }
   if (["schedule_blocks", "booking_requests", "treatment_records", "payments", "whatsapp_notifications"].some((table) => url.pathname === `/rest/v1/${table}`)) return Response.json([]);
   throw new Error(`Unmocked request blocked: ${url.pathname}`);
 };
@@ -57,6 +66,41 @@ function request(path, method = "GET", payload, cookie = "mb_beauty_access_token
   return worker.fetch(new Request(`http://localhost${path}`, { method, headers: { origin: "http://localhost", cookie, "Content-Type": "application/json" }, ...(payload ? { body: JSON.stringify(payload) } : {}) }), env, ctx);
 }
 const booking = { clientId: client.id, professionalId: "sarai", serviceName: service.name, date: "2099-10-08", time: "10:00", duration: 30, notes: "" };
+
+test("schedule rules use inclusive dates, optional end and individual day exceptions", async () => {
+  const block = { title: "Almuerzo", startDate: "2027-01-01", startTime: "13:30", endTime: "14:30", professionalId: "nurme" };
+  const path = "/api/schedule-blocks";
+  const weekly = { ...block, mode: "weekly", weekdays: [1, 3, 5] };
+  const result = await request(path, "POST", weekly);
+  assert.equal(result.status, 201);
+  const { rule } = (await result.json()).block;
+  assert.equal(rule.last_day, null);
+  assert.deepEqual(rule.weekdays, [1, 3, 5]);
+  const range = await request(path, "POST", { ...block, mode: "range", endDate: "2027-01-08" });
+  assert.equal(range.status, 201);
+  const saved = (await range.json()).block.rule;
+  assert.equal(saved.last_day, "2027-01-08");
+  assert.deepEqual(saved.weekdays, [1, 2, 3, 4, 5]);
+  assert.equal((await request(path + "/" + ruleId + "?scope=day&date=2027-01-07", "DELETE")).status, 200);
+  assert.deepEqual(calls.at(-1).payload, { p_id: ruleId, p_day: "2027-01-07" });
+  assert.equal((await request(path + "/" + ruleId + "?scope=series", "DELETE")).status, 200);
+  assert.equal(calls.at(-1).path, "/rest/v1/schedule_rules");
+  for (const change of [{ mode: "range" }, { weekdays: [] }, { weekdays: [6] }, { startDate: "2027-02-31" },
+    { startTime: "13:38" }, { endTime: "13:30" }, { endDate: "2026-12-31" }, { startDate: "2027-01-02", endDate: "2027-01-03" }]) {
+    assert.equal((await request(path, "POST", { ...weekly, ...change })).status, 400);
+  }
+});
+
+test("lunch prevents new staff bookings and moves but preserves an existing appointment", async () => {
+  blockedTime = true;
+  try {
+    assert.equal((await request("/api/appointments", "POST", booking)).status, 409);
+    assert.deepEqual(calls.findLast(c => c.path.endsWith("schedule_intervals")).payload, { p_day: booking.date });
+    const path = "/api/appointments/" + appointment.id;
+    assert.equal((await request(path, "PATCH", { ...booking, time: "10:15" })).status, 409);
+    assert.equal((await request(path, "PATCH", { ...booking, notes: "Sin cambio horario" })).status, 200);
+  } finally { blockedTime = false; }
+});
 
 test("web email notifications require explicit consent and validate recipient before booking",async()=>{
   const payload={requestId:"11111111-1111-4111-8111-111111111111",serviceIds:[service.id],preferredProfessional:"nurme",startsAt:"2099-10-08T10:00:00",name:"Clienta de prueba",phone:"600000001",privacyAccepted:true,emailConsent:true,email:"  ANA+reserva@example.com  "};

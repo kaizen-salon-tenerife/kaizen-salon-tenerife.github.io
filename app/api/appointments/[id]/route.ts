@@ -93,7 +93,10 @@ export async function PATCH(
     if (conflict.appointment) {
       return Response.json({ error: "Ese horario se cruza con otra cita." }, { status: 409 });
     }
-    if (conflict.block) {
+    const unchangedSlot = (existing.status === "confirmed" || existing.status === "pending")
+      && existing.professional_key === professionalKey && clientId === existing.client_id
+      && existing.starts_at.slice(0, 19) === startsAt && existing.ends_at.slice(0, 19) === endsAt;
+    if (conflict.block && !unchangedSlot) {
       return Response.json({ error: "La profesional tiene ese horario bloqueado." }, { status: 409 });
     }
   }

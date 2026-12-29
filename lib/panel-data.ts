@@ -1,3 +1,4 @@
+import { ruleBlock, type RuleRecord } from "@/lib/schedule-rules";
 import { getServiceCatalog } from "@/lib/service-catalog";
 import type { StaffUser } from "@/lib/staff-auth";
 import { supabaseRequest } from "@/lib/supabase";
@@ -42,7 +43,7 @@ type NotificationDbRow = {
 
 export async function getPanelData(user: StaffUser, accessToken: string) {
   const request = <T,>(path: string) => supabaseRequest<T>(path, { accessToken });
-  const [profiles, clients, appointments, bookings, treatments, payments, blocks, notifications, services] =
+  const [profiles, clients, appointments, bookings, treatments, payments, rules, blocks, notifications, services] =
     await Promise.all([
       request<ProfileRow[]>("/rest/v1/staff_profiles?select=*&order=display_name.asc"),
       request<ClientDbRow[]>("/rest/v1/clients?select=*&order=name.asc"),
@@ -50,6 +51,7 @@ export async function getPanelData(user: StaffUser, accessToken: string) {
       request<BookingRow[]>("/rest/v1/booking_requests?select=id,waitlist"),
       request<TreatmentRow[]>("/rest/v1/treatment_records?select=id,appointment_id"),
       request<PaymentDbRow[]>("/rest/v1/payments?select=*&order=created_at.asc"),
+      request<RuleRecord[]>("/rest/v1/schedule_rules?select=id,professional_key,title,first_day,last_day,weekdays,from_time,to_time,excluded_dates&order=first_day.asc"),
       request<BlockDbRow[]>("/rest/v1/schedule_blocks?select=*&order=starts_at.asc"),
       request<NotificationDbRow[]>("/rest/v1/whatsapp_notifications?select=*&order=created_at.asc"),
       getServiceCatalog(accessToken),
@@ -103,7 +105,7 @@ export async function getPanelData(user: StaffUser, accessToken: string) {
         paymentId: paymentMap.get(appointment.id) ?? null,
       };
     }),
-    blocks: blocks
+    blocks: [...blocks
       .filter((block) => user.role === "owner" || block.professional_key === null || block.professional_key === user.id)
       .map((block) => ({
         id: block.id,
@@ -116,6 +118,8 @@ export async function getPanelData(user: StaffUser, accessToken: string) {
         endsAt: block.ends_at,
         isAllDay: block.is_all_day,
       })),
+      ...rules.map(rule => ruleBlock(rule, profileNames.get(rule.professional_key) ?? rule.professional_key)),
+    ],
     staff: profiles.map((profile) => ({
       id: profile.professional_key,
       name: profile.display_name,

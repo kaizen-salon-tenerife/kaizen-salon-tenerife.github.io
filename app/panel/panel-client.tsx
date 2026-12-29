@@ -197,6 +197,11 @@ export default function PanelClient({
   } | null>(null);
   const [appointmentPrefill, setAppointmentPrefill] = useState<AppointmentPrefill | null>(null);
   const [allDayBlock, setAllDayBlock] = useState(false);
+  const [scheduleBlocks, setScheduleBlocks] = useState(initialScheduleBlocks);
+  const [selectedBlock, setSelectedBlock] = useState<ScheduleBlockRow | null>(null);
+  const [blockDate, setBlockDate] = useState(todayInputValue);
+  const [blockMode, setBlockMode] = useState<"single" | "range" | "weekly">("single");
+  const [savingBlock, setSavingBlock] = useState(false);
   const [blockScope, setBlockScope] = useState<"professional" | "center">("professional");
   const [appointmentStatus, setAppointmentStatus] = useState<AppointmentRow["status"]>(linkedAppointment?.status ?? "pending");
   const [photoAuthorization, setPhotoAuthorization] = useState<"authorized" | "declined" | null>(null);
@@ -480,46 +485,88 @@ export default function PanelClient({
     window.location.reload();
   }
 
-  async function addScheduleBlock(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  function openBlock(date: string, allDay: boolean, selected: ScheduleBlockRow | null = null) {
+    setBlockDate(date);
+    setAllDayBlock(allDay);
+    setBlockMode("single");
+    setBlockScope(allDay ? "center" : "professional");
+    setSelectedBlock(selected);
     setError("");
-    const form = new FormData(event.currentTarget);
-    const response = await staffFetch("/api/schedule-blocks", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        professionalId: form.get("professionalId"),
-        title: form.get("title"),
-        startDate: form.get("startDate"),
-        endDate: form.get("endDate"),
-        startTime: form.get("startTime"),
-        endTime: form.get("endTime"),
-        allDay: allDayBlock,
-        scope: blockScope,
-      }),
-    });
-    const result = (await response.json()) as { error?: string };
-    if (!response.ok) {
-      setError(result.error ?? "No se ha podido bloquear el horario.");
-      return;
-    }
-    setNotice("Horario bloqueado correctamente.");
-    window.setTimeout(() => window.location.reload(), 650);
+    setModal("block");
   }
 
-  async function deleteScheduleBlock(block: ScheduleBlockRow) {
+  async function addScheduleBlock(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (savingBlock) return;
+    setSavingBlock(true);
+    setError("");
+    const form = new FormData(event.currentTarget);
+    try {
+      const response = await staffFetch("/api/schedule-blocks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          professionalId: form.get("professionalId"),
+          title: form.get("title"),
+          startDate: form.get("startDate"),
+          endDate: form.get("endDate"),
+          startTime: form.get("startTime"),
+          endTime: form.get("endTime"),
+          allDay: allDayBlock,
+          scope: blockScope,
+          mode: blockMode,
+          weekdays: form.getAll("weekdays").map(Number),
+        }),
+      });
+      const { error, block } = await response.json() as { error?: string; block?: ScheduleBlockRow };
+      if (!response.ok || !block) {
+        setError(error ?? "No se ha podido bloquear el horario.");
+        return;
+      }
+      setScheduleBlocks(rows => [...rows, block]);
+      setModal(null);
+      setNotice(block.rule ? "Bloqueo guardado. Las citas existentes se mantienen." : "Horario bloqueado correctamente.");
+    } catch {
+      setError("No se pudo guardar. Comprueba tu conexión.");
+    } finally {
+      setSavingBlock(false);
+    }
+  }
+
+  async function deleteScheduleBlock(block: ScheduleBlockRow, scope: "single" | "day" | "series" = "single") {
+    if (savingBlock) return;
     if (!block.professionalId && !isOwner) {
       setNotice("Tu cuenta no tiene permiso para modificar los cierres generales del centro.");
       return;
     }
-    if (!window.confirm(`¿Eliminar el bloqueo “${block.title}”?`)) return;
-    const response = await staffFetch(`/api/schedule-blocks/${block.id}`, { method: "DELETE" });
-    const result = (await response.json()) as { error?: string };
-    if (!response.ok) {
-      setNotice(result.error ?? "No se ha podido eliminar el bloqueo.");
+    const day = block.startsAt.slice(0, 10);
+    if (block.rule && scope === "single") {
+      openBlock(day, false, block);
       return;
     }
-    window.location.reload();
+    if (scope === "series" && !window.confirm(`¿Eliminar todos los bloqueos de la serie «${block.title}»? Las citas se mantienen.`)) return;
+    if (scope === "single" && !window.confirm(`¿Eliminar el bloqueo «${block.title}»?`)) return;
+    setSavingBlock(true);
+    setError("");
+    const report = block.rule ? setError : setNotice;
+    try {
+      const response = await staffFetch(`/api/schedule-blocks/${block.id}?scope=${scope}&date=${day}`, { method: "DELETE" });
+      if (!response.ok) {
+        report((await response.json()).error ?? "No se ha podido eliminar el bloqueo.");
+        return;
+      }
+      setScheduleBlocks(rows => scope === "day"
+        ? rows.map(row => row.id === block.id && row.rule
+          ? { ...row, rule: { ...row.rule, excluded_dates: [...row.rule.excluded_dates, day] } }
+          : row)
+        : rows.filter(row => row.id !== block.id));
+      setModal(null);
+      setNotice(scope === "day" ? "Desbloqueado solo el " + formatDateOnly(day) + "." : "Bloqueo eliminado.");
+    } catch {
+      report("No se pudo desbloquear. Comprueba tu conexión.");
+    } finally {
+      setSavingBlock(false);
+    }
   }
 
   async function updateServiceSettings(
@@ -885,15 +932,15 @@ export default function PanelClient({
           <AgendaWorkspace
             initialDate={linkedAppointment?.startsAt.slice(0, 10)}
             appointments={initialAppointments}
-            blocks={initialScheduleBlocks}
+            blocks={scheduleBlocks}
             isOwner={isOwner}
             professionals={agendaProfessionals}
             selectedProfessionalId={calendarProfessionalId}
             setSelectedProfessionalId={setCalendarProfessionalId}
             onSelectAppointment={openAppointment}
             onDeleteBlock={deleteScheduleBlock}
-            onNewBlock={() => { setAllDayBlock(false); setBlockScope("professional"); setError(""); setModal("block"); }}
-            onCloseDay={() => { setAllDayBlock(true); setBlockScope("center"); setError(""); setModal("block"); }}
+            onNewBlock={date => openBlock(date, false)}
+            onCloseDay={date => openBlock(date, true)}
           />
         )}
 
@@ -1304,7 +1351,7 @@ export default function PanelClient({
       {modal && (
         <div className="panel-modal-backdrop" role="presentation" onMouseDown={() => setModal(null)}>
           <section className={`panel-modal ${modal === "service" ? "new-service-modal" : ""} ${modal === "manage" ? "manage-appointment-modal" : ""} ${modal === "clientHistory" ? "client-history-modal" : ""} ${modal === "completeAppointment" ? "completion-record-modal" : ""} ${modal === "treatmentRecord" ? "treatment-record-modal" : ""} ${modal === "payment" ? "payment-modal" : ""}`} role="dialog" aria-modal="true" aria-labelledby="panel-modal-title" onMouseDown={(event) => event.stopPropagation()}>
-            <header><div><small>{modalKicker(modal)}</small><h2 id="panel-modal-title">{modal === "block" && blockScope === "center" ? "Cerrar el centro" : modalTitle(modal)}</h2></div><button type="button" onClick={() => setModal(null)} aria-label="Cerrar">×</button></header>
+            <header><div><small>{modalKicker(modal)}</small><h2 id="panel-modal-title">{modal === "block" && selectedBlock ? selectedBlock.title : modal === "block" && blockScope === "center" ? "Cerrar el centro" : modalTitle(modal)}</h2></div><button type="button" onClick={() => setModal(null)} aria-label="Cerrar">×</button></header>
             {modal === "service" ? <NewServiceForm categories={Object.keys(serviceGroups)} onCancel={() => setModal(null)} onCreated={service => { setServices(rows => [...rows.filter(row => row.id !== service.id), service].sort((a, b) => a.sortOrder - b.sortOrder)); setModal(null); setError(""); setNotice(`«${service.name}» se ha añadido al catálogo${service.isActive ? " y ya está disponible para reservar" : "; está oculto a las clientas"}.`); }} /> : modal === "client" ? (
               <form onSubmit={addClient}>
                 <label className="field"><span>Nombre completo</span><input name="name" required placeholder="Nombre y apellidos" /></label>
@@ -1712,8 +1759,20 @@ export default function PanelClient({
                 <footer><button type="button" onClick={() => setModal(null)}>Cancelar</button><button type="submit" disabled={paymentSaving}>{paymentSaving ? "Guardando…" : "Guardar cobro"}</button></footer>
               </form>
             ) : modal === "block" ? (
-              <form onSubmit={addScheduleBlock}>
-                <label className="field"><span>Motivo</span><input name="title" required placeholder={blockScope === "center" ? "Ej. Festivo local o cierre especial" : "Ej. Descanso, vacaciones o formación"} /></label>
+              selectedBlock?.rule ? (
+                <div className="schedule-release">
+                  <strong>{formatDateOnly(blockDate)} · {selectedBlock.rule.from_time.slice(0, 5)}–{selectedBlock.rule.to_time.slice(0, 5)}</strong>
+                  <p>Si liberas este día, el resto de la serie seguirá igual. Las citas ya reservadas se mantienen.</p>
+                  <button disabled={savingBlock} type="button" onClick={() => deleteScheduleBlock(selectedBlock, "day")}>Desbloquear solo este día</button>
+                  <button disabled={savingBlock} type="button" onClick={() => deleteScheduleBlock(selectedBlock, "series")}>Eliminar toda la serie</button>
+                  {!allDayBlock && blockMode !== "single" && <p className="schedule-hint">
+                  {blockMode === "weekly" ? "Deja «Hasta» vacío para repetir sin fecha de fin." : "Se repetirá solo en esa franja de cada día laborable, hasta la fecha indicada inclusive."}
+                  {" "}Las citas existentes se mantienen. Pulsa un bloqueo en la agenda para liberar un día o eliminar toda la serie.
+                </p>}
+                {error && <p className="modal-form-error" role="alert">{error}</p>}
+                </div>
+              ) : <form onSubmit={addScheduleBlock} className="schedule-form">
+                <label className="field"><span>Motivo</span><input name="title" maxLength={80} required placeholder={blockScope === "center" ? "Ej. Festivo local o cierre especial" : "Ej. Descanso, vacaciones o formación"} /></label>
                 {isOwner && allDayBlock && (
                   <label className="field">
                     <span>Aplicar el cierre a</span>
@@ -1723,18 +1782,40 @@ export default function PanelClient({
                     </select>
                   </label>
                 )}
-                {isOwner && blockScope === "professional" && <label className="field"><span>Profesional</span><select name="professionalId" required defaultValue={calendarProfessionalId === "all" ? "" : calendarProfessionalId}><option value="" disabled>Seleccionar</option>{serviceStaffAccounts.filter((staff) => staff.isActive).map((staff) => <option value={staff.id} key={staff.id}>{staff.name}</option>)}</select></label>}
+                {isOwner && blockScope === "professional" && <label className="field"><span>Profesional</span><select name="professionalId" required defaultValue={calendarProfessionalId === "all" ? serviceStaffAccounts[0]?.id ?? "" : calendarProfessionalId}><option value="" disabled>Seleccionar</option>{serviceStaffAccounts.filter((staff) => staff.isActive).map((staff) => <option value={staff.id} key={staff.id}>{staff.name}</option>)}</select></label>}
                 <label className="block-all-day"><input type="checkbox" checked={allDayBlock} onChange={(event) => { setAllDayBlock(event.target.checked); if (!event.target.checked) setBlockScope("professional"); }} /><span><strong>Bloquear días completos</strong><small>Ideal para vacaciones, festivos o ausencias.</small></span></label>
-                <div className="field-grid">
-                  <label className="field"><span>Desde</span><input name="startDate" required type="date" defaultValue={todayInputValue()} /></label>
-                  <label className="field"><span>Hasta</span><input name="endDate" required type="date" defaultValue={todayInputValue()} /></label>
+                {!allDayBlock && <label className="field">
+                  <span>¿Cuándo se bloquea?</span>
+                  <select value={blockMode} onChange={event => setBlockMode(event.target.value as typeof blockMode)}>
+                    <option value="single">Un solo día</option>
+                    <option value="range">Entre dos fechas · lunes a viernes</option>
+                    <option value="weekly">Repetir semanalmente</option>
+                  </select>
+                </label>}
+                {!allDayBlock && blockMode === "weekly" && <fieldset className="schedule-days">
+                  <legend>Días de la semana</legend>
+                  {["Lun", "Mar", "Mié", "Jue", "Vie"].map((label, index) => (
+                    <label key={label}>
+                      <input type="checkbox" name="weekdays" value={index + 1} defaultChecked />
+                      <span>{label}</span>
+                    </label>
+                  ))}
+                </fieldset>}
+                <div className={allDayBlock || blockMode !== "single" ? "field-grid" : ""}>
+                  <label className="field"><span>{allDayBlock || blockMode !== "single" ? "Desde" : "Fecha"}</span>
+                    <input name="startDate" required type="date" value={blockDate} onChange={event => setBlockDate(event.target.value)} />
+                  </label>
+                  {(allDayBlock || blockMode !== "single") && <label className="field">
+                    <span>Hasta{!allDayBlock && blockMode === "weekly" && " (opcional)"}</span>
+                    <input key={allDayBlock ? "full" : blockMode} name="endDate" min={blockDate} required={allDayBlock || blockMode === "range"} type="date" defaultValue={allDayBlock ? blockDate : ""} />
+                  </label>}
                 </div>
                 {!allDayBlock && <div className="field-grid">
-                  <label className="field"><span>Hora inicial</span><input name="startTime" required type="time" min="09:00" max="19:00" step="900" defaultValue="09:00" /></label>
-                  <label className="field"><span>Hora final</span><input name="endTime" required type="time" min="09:00" max="19:00" step="900" defaultValue="10:00" /></label>
+                  <label className="field"><span>Hora inicial</span><input name="startTime" required type="time" min="09:00" max="19:00" step="900" defaultValue="13:30" /></label>
+                  <label className="field"><span>Hora final</span><input name="endTime" required type="time" min="09:00" max="19:00" step="900" defaultValue="14:30" /></label>
                 </div>}
                 {error && <p className="modal-form-error" role="alert">{error}</p>}
-                <footer><button type="button" onClick={() => setModal(null)}>Cancelar</button><button type="submit">{blockScope === "center" ? "Cerrar el centro" : "Bloquear horario"}</button></footer>
+                <footer><button type="button" onClick={() => setModal(null)}>Cancelar</button><button type="submit" disabled={savingBlock}>{blockScope === "center" ? "Cerrar el centro" : "Bloquear horario"}</button></footer>
               </form>
             ) : null}
           </section>

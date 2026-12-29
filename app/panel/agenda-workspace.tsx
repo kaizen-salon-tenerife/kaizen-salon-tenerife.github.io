@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, type CSSProperties } from "react";
+import { dailyBlocks, type ScheduleRule } from "@/lib/schedule-rules";
 import { STUDIO_OPENING_MINUTE, STUDIO_CLOSING_MINUTE } from "@/lib/schedule";
 
 export type AppointmentRow = {
@@ -33,6 +34,7 @@ export type ScheduleBlockRow = {
   startsAt: string;
   endsAt: string;
   isAllDay: boolean;
+  rule?: ScheduleRule;
 };
 
 export type AgendaProfessional = {
@@ -70,8 +72,8 @@ export default function AgendaWorkspace({
   setSelectedProfessionalId: (id: string) => void;
   onSelectAppointment: (appointment: AppointmentRow) => void;
   onDeleteBlock: (block: ScheduleBlockRow) => void;
-  onNewBlock: () => void;
-  onCloseDay: () => void;
+  onNewBlock: (date: string) => void;
+  onCloseDay: (date: string) => void;
 }) {
   const [mode, setMode] = useState<CalendarMode>("week");
   const [anchor, setAnchor] = useState(initialDate ?? todayKey);
@@ -111,8 +113,8 @@ export default function AgendaWorkspace({
           <p>L–V 09:00–19:00 · Sáb y dom cerrado · Sábados: citas excepcionales solo por Nurme</p>
         </div>
         <div className="agenda-toolbar-actions">
-          {isOwner && <button className="panel-secondary close-day-button" type="button" onClick={onCloseDay}>Cerrar día</button>}
-          <button className="panel-secondary block-time-button" type="button" onClick={onNewBlock}>Bloquear horario</button>
+          {isOwner && <button className="panel-secondary close-day-button" type="button" onClick={() => onCloseDay(anchor)}>Cerrar día</button>}
+          <button className="panel-secondary block-time-button" type="button" onClick={() => onNewBlock(anchor)}>Bloquear horario</button>
           <div className="calendar-mode-switch" aria-label="Vista de agenda">
             {(["day", "week", "month"] as CalendarMode[]).map((item) => (
               <button className={mode === item ? "active" : ""} type="button" onClick={() => setMode(item)} key={item}>
@@ -198,7 +200,7 @@ function TimeGrid({
         </div>
         {days.map((day) => {
           const dayAppointments = appointments.filter((item) => item.startsAt.slice(0, 10) === day && item.status !== "cancelled");
-          const dayBlocks = blocks.filter((item) => overlapsDay(item, day));
+          const dayBlocks = dailyBlocks(day, blocks, dayAppointments);
           const allDayBlocks = dayBlocks.filter((item) => item.isAllDay);
           const partialBlocks = dayBlocks.filter((item) => !item.isAllDay);
           const professionalIds = Array.from(new Set([
@@ -218,14 +220,14 @@ function TimeGrid({
               ))}
               {partialBlocks.map((block) => (
                 <button
-                  className="calendar-event calendar-block-event"
+                  className={`calendar-event calendar-block-event ${block.rule ? "calendar-rule-event" : ""}`}
                   style={{ ...eventStyle(block.startsAt, block.endsAt, day), ...(block.professionalId ? laneStyle(block.professionalId, professionalIds) : fullLaneStyle()) }}
                   type="button"
                   onClick={() => onDeleteBlock(block)}
-                  title="Pulsa para eliminar el bloqueo"
-                  key={block.id}
+                  title={block.rule ? "Gestionar este bloqueo recurrente" : "Pulsa para eliminar el bloqueo"}
+                  key={block.id + block.startsAt}
                 >
-                  <strong>{block.title}</strong><span>{formatTime(block.startsAt)}–{formatTime(block.endsAt)}</span><small>{block.professional}</small>
+                  <strong>{block.rule && "↻ "}{block.title}</strong><span>{formatTime(block.startsAt)}–{formatTime(block.endsAt)}</span><small>{block.professional}</small>
                 </button>
               ))}
               {dayAppointments.map((appointment) => (
@@ -275,7 +277,7 @@ function MonthGrid({
       {["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"].map((day) => <strong className="month-weekday" key={day}>{day}</strong>)}
       {cells.map((day) => {
         const dayAppointments = appointments.filter((item) => item.startsAt.slice(0, 10) === day && item.status !== "cancelled");
-        const dayBlocks = blocks.filter((item) => overlapsDay(item, day));
+        const dayBlocks = dailyBlocks(day, blocks, dayAppointments);
         return (
           <button className={`month-day ${day.slice(0, 7) !== anchor.slice(0, 7) ? "outside" : ""} ${day === todayKey() ? "today" : ""}`} type="button" onClick={() => onSelectDay(day)} key={day}>
             <span>{dayNumber(day)}</span>
@@ -293,7 +295,7 @@ function eventStyle(start: string, end: string, day: string): CSSProperties {
   const startMinute = start.slice(0, 10) < day ? OPENING_MINUTE : timeMinutes(start.slice(11, 16));
   const endMinute = end.slice(0, 10) > day ? CLOSING_MINUTE : timeMinutes(end.slice(11, 16));
   const top = minuteTop(Math.max(startMinute, OPENING_MINUTE));
-  const height = Math.max(34, ((Math.min(endMinute, CLOSING_MINUTE) - Math.max(startMinute, OPENING_MINUTE)) / 30) * SLOT_HEIGHT - 4);
+  const height = Math.max(22, ((Math.min(endMinute, CLOSING_MINUTE) - Math.max(startMinute, OPENING_MINUTE)) / 30) * SLOT_HEIGHT - 4);
   return { top, height };
 }
 
@@ -319,10 +321,6 @@ function openingHours(date: string) {
   const day = utcDay(date);
   if (day === 0 || day === 6) return null;
   return { start: OPENING_MINUTE, end: CLOSING_MINUTE };
-}
-
-function overlapsDay(block: ScheduleBlockRow, day: string) {
-  return block.startsAt < `${addDays(day, 1)}T00:00:00` && block.endsAt > `${day}T00:00:00`;
 }
 
 function isInCurrentPeriod(date: string, anchor: string, mode: CalendarMode) {

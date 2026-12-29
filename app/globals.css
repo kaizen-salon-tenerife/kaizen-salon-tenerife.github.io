@@ -1848,6 +1848,28 @@ footer { padding: 26px 0; background: #25221F; color: white; }
 .calendar-appointment.status-card-cancelled { opacity: 0.38; text-decoration: line-through; }
 .calendar-appointment.status-card-no_show { border-color: #b25757; background: #fff0ef; color: #8d3f3f; }
 .calendar-block-event { z-index: 3; border: 1px dashed #b7a17a; background: rgba(246, 239, 224, 0.9); color: #735c36; }
+.calendar-event.calendar-rule-event {
+  border: 1px solid #efb77d;
+  border-left: 4px solid #c86419;
+  background: #fff0de;
+  color: #863e0b;
+  padding: 3px 7px;
+}
+.calendar-rule-event:hover, .calendar-rule-event:focus-visible { background: #ffe2be; }
+.calendar-rule-event > strong { flex-shrink: 0; margin-top: 0; }
+.schedule-form .field, .schedule-form input, .schedule-form select { min-width: 0; max-width: 100%; }
+.schedule-days { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; border: 0; margin: 0; padding: 0; }
+.schedule-days legend { color: #6e5b4b; font-size: 13px; font-weight: 700; margin-bottom: 8px; }
+.schedule-days label { position: relative; cursor: pointer; }
+.schedule-days input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.schedule-days span { display: grid; place-items: center; min-height: 44px; border: 1px solid #ddcbb9; border-radius: 10px; font-size: 13px; }
+.schedule-days input:checked + span { background: #6e5038; color: white; font-weight: 700; }
+.schedule-days input:focus-visible + span { outline: 2px solid #c86419; outline-offset: 2px; }
+.schedule-hint, .schedule-release p { color: #69442a; background: #fff4e7; padding: 12px 14px; border-radius: 10px; line-height: 1.55; font-size: 13px; }
+.schedule-release { display: grid; gap: 12px; margin-top: 22px; }
+.schedule-release button { min-height: 46px; border-radius: 10px; color: white; background: #6e5038; font-weight: 700; font-size: 14px; }
+.schedule-release button + button { color: #9c362d; border: 1px solid #e3b4aa; background: white; }
+.schedule-release button:disabled, .schedule-form button:disabled { opacity: .6; cursor: wait; }
 .calendar-all-day-block {
   top: 5px;
   min-height: 43px;

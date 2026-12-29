@@ -3,6 +3,8 @@ import {
   getCurrentStaffUser,
   hasValidOrigin,
 } from "@/lib/staff-auth";
+import { isQuarterHour } from "@/lib/appointment-access";
+import { ruleBlock, validDay, type RuleRecord } from "@/lib/schedule-rules";
 import { isValidLocalDateTime, isWithinOpeningHours } from "@/lib/schedule";
 import { supabaseRequest } from "@/lib/supabase";
 
@@ -23,6 +25,7 @@ export async function POST(request: Request) {
     return Response.json({ error: "Sesión no válida." }, { status: 401 });
   }
   const payload = (await request.json().catch(() => null)) as {
+    mode?: string; weekdays?: number[];
     professionalId?: string; title?: string; startDate?: string; endDate?: string;
     startTime?: string; endTime?: string; allDay?: boolean; scope?: "professional" | "center";
   } | null;
@@ -30,15 +33,51 @@ export async function POST(request: Request) {
   const professionalKey = centerWide
     ? null
     : user.role === "owner" ? payload?.professionalId ?? "" : user.id;
-  const title = payload?.title?.trim().slice(0, 80) ?? "";
+  const title = typeof payload?.title === "string" ? payload.title.trim().slice(0, 80) : "";
   const startDate = payload?.startDate ?? "";
-  const endDate = payload?.endDate || startDate;
-  const allDay = Boolean(payload?.allDay);
+  const allDay = payload?.allDay === true;
+  const mode = allDay ? "single" : payload?.mode ?? "single";
+  const endDate = allDay || mode !== "single" ? payload?.endDate || null : startDate;
+  const start = payload?.startTime ?? "";
+  const end = payload?.endTime ?? "";
+  if (!title || !validDay(startDate) || (endDate && (!validDay(endDate) || endDate < startDate))
+    || !["single", "weekly", "range"].includes(mode) || (mode === "range" && !endDate)
+    || (!allDay && (centerWide || !isQuarterHour(start) || !isQuarterHour(end) || end <= start))) {
+    return Response.json({ error: "Revisa el motivo, las fechas y las horas del bloqueo." }, { status: 400 });
+  }
+
+  if (mode !== "single") {
+    const weekdays = mode === "range" ? [1, 2, 3, 4, 5]
+      : Array.isArray(payload?.weekdays) ? [...new Set(payload.weekdays)] : [];
+    const first = new Date(startDate).getUTCDay();
+    const span = endDate ? (Date.parse(endDate) - Date.parse(startDate)) / 86400000 : Infinity;
+    if (professionalKey !== "nurme" || start < "09:00" || end > "19:00"
+      || weekdays.some(day => !Number.isInteger(day) || day < 1 || day > 5)
+      || !weekdays.some(day => (day - first + 7) % 7 <= span)) {
+      return Response.json({ error: "Elige al menos un día laborable dentro de las fechas y un horario entre las 09:00 y las 19:00." }, { status: 400 });
+    }
+    try {
+      const [row] = await supabaseRequest<RuleRecord[]>(
+        "/rest/v1/schedule_rules?select=id,professional_key,title,first_day,last_day,weekdays,from_time,to_time,excluded_dates",
+        {
+          method: "POST", accessToken,
+          headers: { "Content-Type": "application/json", Prefer: "return=representation" },
+          body: JSON.stringify({
+            professional_key: professionalKey, title, first_day: startDate, last_day: endDate,
+            weekdays, from_time: start, to_time: end,
+          }),
+        },
+      );
+      return Response.json({ block: ruleBlock(row, "Nurme") }, { status: 201 });
+    } catch {
+      return Response.json({ error: "No se ha podido guardar el bloqueo repetido." }, { status: 500 });
+    }
+  }
   const startsAt = allDay
     ? `${startDate}T00:00:00`
     : `${startDate}T${payload?.startTime ?? ""}:00`;
   const endsAt = allDay
-    ? `${addOneDay(endDate)}T00:00:00`
+    ? `${addOneDay(endDate || startDate)}T00:00:00`
     : `${endDate}T${payload?.endTime ?? ""}:00`;
 
   if (
@@ -106,6 +145,7 @@ export async function POST(request: Request) {
       block: {
         id: block.id,
         professionalId: block.professional_key,
+        professional: block.professional_key ? "Nurme" : "Todo el centro",
         title: block.title,
         startsAt: block.starts_at,
         endsAt: block.ends_at,
