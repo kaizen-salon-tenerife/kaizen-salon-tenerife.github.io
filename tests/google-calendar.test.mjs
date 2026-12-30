@@ -231,7 +231,9 @@ test("calendar audit compares all pages and does not expose client or event data
     return Response.json({items:[projectEvent(a)],nextPageToken:"next"});
   };
   try {
-    assert.deepEqual(await auditCalendar(env,{calendar_id:"original",refresh_token:await seal("test",env)}),
-      {expected:3,found:3,missing:1,wrongTime:1,noReminder:1,extra:1});
+    const {differences,...summary}=await auditCalendar(env,{calendar_id:"original",refresh_token:await seal("test",env)});
+    assert.equal(differences.length,4);
+    assert.ok(!JSON.stringify(differences).includes(a.id));
+    assert.deepEqual(summary,{expected:3,found:3,missing:1,wrongTime:1,noReminder:1,extra:1});
   } finally {globalThis.fetch=original;}
 });

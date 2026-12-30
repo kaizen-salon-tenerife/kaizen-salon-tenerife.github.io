@@ -199,15 +199,34 @@ export async function auditCalendar(env: CalendarConfig, connection: Connection)
   } while (true);
 
   let missing=0, wrongTime=0, noReminder=0;
+  const differences:string[]=[];
+  const describe=(start?:string, end?:string)=>start && end
+    ? start.slice(0,10).split("-").reverse().join("/")+" "+start.slice(11,16)+"–"+end.slice(11,16)
+    : "Horario no disponible";
+  const eventTime=(e:AuditEvent)=>describe(e.start?.dateTime,e.end?.dateTime);
   for (const [key, row] of expected) {
     const e=events.get(key);
-    if (!e) { missing++; continue; }
+    const slot=describe(row.starts_at,row.ends_at);
+    if (!e) {
+      missing++;
+      differences.push(slot+" · Falta en Calendar");
+      continue;
+    }
     if (e.start?.dateTime?.slice(0,19)!==row.starts_at.slice(0,19) ||
-        e.end?.dateTime?.slice(0,19)!==row.ends_at.slice(0,19)) wrongTime++;
-    if (!e.reminders?.overrides?.some(r=>r.method==="popup" && r.minutes===30)) noReminder++;
+        e.end?.dateTime?.slice(0,19)!==row.ends_at.slice(0,19)) {
+      wrongTime++;
+      differences.push(slot+" · Calendar indica "+eventTime(e));
+    }
+    if (!e.reminders?.overrides?.some(r=>r.method==="popup" && r.minutes===30)) {
+      noReminder++;
+      differences.push(slot+" · Sin aviso de 30 minutos");
+    }
+  }
+  for (const [key,e] of events) if (!expected.has(key)) {
+    differences.push(eventTime(e)+" · Evento sin cita activa vinculada");
   }
   const extra = events.size - (expected.size - missing);
-  return {expected:expected.size, found:events.size, missing, wrongTime, noReminder, extra};
+  return {expected:expected.size, found:events.size, missing, wrongTime, noReminder, extra, differences};
 }
 
 export async function syncCalendar(env: CalendarConfig) {
