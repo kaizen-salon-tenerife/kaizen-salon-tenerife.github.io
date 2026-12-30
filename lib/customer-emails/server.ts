@@ -1,8 +1,7 @@
-import { db, token, unseal, type CalendarConfig } from "../google-calendar/server";
+import { db, token, unseal, SALON_EMAIL, senderAddress, type CalendarConfig } from "../google-calendar/server";
 import { validCustomerEmail } from "../customer-email";
 
 const ORIGIN = "https://mb-beauty.leonforge.workers.dev";
-const FROM = "nurmemartinbenitez@gmail.com";
 type Snapshot = { name: string; reference: string; services: string; startsAt: string; endsAt: string };
 type Kind = "confirmed" | "reminder" | "modified" | "cancelled";
 type Job = { id: string; booking_id: string; revision: number; kind: Kind; snapshot: Snapshot; claim_id: string; attempts: number };
@@ -31,13 +30,13 @@ export function customerEmailContent(kind: Kind, a: Snapshot, unsubscribeToken: 
   return { title: title + " · MB Nurme Beauty", text, html };
 }
 
-export function customerEmailRaw(email: string, kind: Kind, snapshot: Snapshot, unsubscribeToken: string, id: string) {
+export function customerEmailRaw(email: string, kind: Kind, snapshot: Snapshot, unsubscribeToken: string, id: string, from=SALON_EMAIL) {
   if (!validCustomerEmail(email) || !/^[a-f0-9]{64}$/.test(unsubscribeToken) || !/^[a-f0-9-]{36}$/i.test(id)) throw new Error("Invalid customer email envelope");
   const content = customerEmailContent(kind, snapshot, unsubscribeToken);
   const boundary = "mb-customer-" + crypto.randomUUID();
   const encoded = (v: string) => b64(v).match(/.{1,76}/g)!.join("\r\n");
   return b64([
-    `From: MB Nurme Beauty <${FROM}>`, `To: ${email}`, `Reply-To: ${FROM}`,
+    `From: MB Nurme Beauty <${from}>`, `To: ${email}`, `Reply-To: ${from}`,
     `Subject: =?UTF-8?B?${b64(content.title)}?=`, `Message-ID: <mb-customer-${id}@mb-beauty.leonforge.workers.dev>`,
     "MIME-Version: 1.0", `Content-Type: multipart/alternative; boundary="${boundary}"`, "",
     `--${boundary}`, "Content-Type: text/plain; charset=UTF-8", "Content-Transfer-Encoding: base64", "", encoded(content.text),
@@ -49,7 +48,7 @@ export async function deliverCustomerEmails(env: CalendarConfig) {
   if (!env.SUPABASE_SECRET_KEY) return;
   const jobs = await db<Job[]>(env, "rpc/claim_customer_email_jobs", "POST", {});
   if (!jobs.length) return;
-  const settings = (await db<Array<{email_enabled: boolean; email_refresh_token: string | null}>>(env,"owner_alert_settings?id=eq.nurme&select=email_enabled,email_refresh_token"))[0];
+  const settings = (await db<Array<{email_address?:string; email_enabled: boolean; email_refresh_token: string | null}>>(env,"owner_alert_settings?id=eq.nurme&select=email_address,email_enabled,email_refresh_token"))[0];
   // Small, bounded batch. Each message has its own recipient; never CC/BCC clients.
   await Promise.allSettled(jobs.map(async job => {
     let started = false;
@@ -61,7 +60,7 @@ export async function deliverCustomerEmails(env: CalendarConfig) {
       const s = (await db<Subscription[]>(env, `customer_email_subscriptions?booking_id=eq.${job.booking_id}&select=email,unsubscribe_token,disabled_at,revision`))[0];
       if (!s || s.disabled_at || s.revision !== job.revision) { await finish("skipped", "Aviso desactivado o sustituido por un cambio."); return; }
       if (!settings?.email_enabled || !settings.email_refresh_token) { await finish("pending", "Conecta Gmail de Nurme."); return; }
-      const raw = customerEmailRaw(s.email,job.kind,job.snapshot,s.unsubscribe_token,job.id);
+      const raw = customerEmailRaw(s.email,job.kind,job.snapshot,s.unsubscribe_token,job.id,senderAddress(settings.email_address));
       const access = await token(env, {grant_type:"refresh_token",refresh_token:await unseal(settings.email_refresh_token,env)});
       // Recheck after token refresh, immediately before sending.
       const current = (await db<Subscription[]>(env, `customer_email_subscriptions?booking_id=eq.${job.booking_id}&select=disabled_at,revision`))[0];

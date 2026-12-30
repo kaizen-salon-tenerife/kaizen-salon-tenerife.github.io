@@ -8,7 +8,7 @@ const projectionUrl = 'data:text/javascript;base64,'+Buffer.from(compiled).toStr
 const {projectEvent,eventId,serviceColor,shouldPublish}=await import(projectionUrl);
 const serverSource = (await readFile(new URL('../lib/google-calendar/server.ts',import.meta.url),'utf8')).replace('"./projection"',JSON.stringify(projectionUrl));
 const serverCompiled = ts.transpileModule(serverSource,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
-const {seal,unseal,calendarRoute,syncCalendar}=await import('data:text/javascript;base64,'+Buffer.from(serverCompiled).toString('base64'));
+const {seal,unseal,calendarRoute,syncCalendar,auditCalendar,senderAddress}=await import('data:text/javascript;base64,'+Buffer.from(serverCompiled).toString('base64'));
 const a={id:'b72c89b0-a89e-474b-b5c9-ce5fca525a20',professional_key:'nurme',service_name:'Manicura tradicional',starts_at:'2026-07-10T10:00:00+00:00',ends_at:'2026-07-10T10:30:00+00:00',status:'confirmed',updated_at:'2026-07-09T08:00:00Z'};
 const env={GOOGLE_CALENDAR_ENABLED:'true',GOOGLE_CLIENT_ID:'test-id',GOOGLE_CLIENT_SECRET:'test-secret',SUPABASE_SECRET_KEY:'fake-key',GOOGLE_CALENDAR_ENCRYPTION_KEY:'ab'.repeat(32)};
 test('projection includes client first and appointment notes while excluding unrelated private fields',()=>{
@@ -149,7 +149,7 @@ test('Gmail callback stores an encrypted sending credential only for Nurme and r
  globalThis.fetch=async(url,options={})=>{
   const u=new URL(url);
   if(u.hostname==='oauth2.googleapis.com'){exchanges++;return Response.json({access_token:'token',refresh_token:'mail-refresh',scope:'openid email https://www.googleapis.com/auth/gmail.send'});}
-  if(u.hostname==='openidconnect.googleapis.com')return Response.json({email:'NurmeMartinBenitez@gmail.com',email_verified:true});
+  if(u.hostname==='openidconnect.googleapis.com')return Response.json({email:'MBNurmeBeauty@gmail.com',email_verified:true});
   if(u.pathname.endsWith('/staff_profiles'))return Response.json([{is_active:true,must_change_password:false,professional_key:'nurme',role:'owner'}]);
   assert.ok(u.pathname.endsWith('/owner_alert_settings'));
   if(u.searchParams.has('nonce')){if(consumed)return Response.json([]);consumed=true;return Response.json([{connected_by:a.id}]);}
@@ -158,7 +158,7 @@ test('Gmail callback stores an encrypted sending credential only for Nurme and r
  try{
   const request=()=>new Request('https://mb-beauty.leonforge.workers.dev/api/google-calendar/callback?state=mail-state&code=test',{headers:{cookie:'mb_google_connect='+cookie}});
   assert.match((await calendarRoute(request(),env)).headers.get('location'),/\/panel\/avisos\?result=connected$/);
-  const saved=writes.find(w=>w.email_refresh_token);assert.equal(await unseal(saved.email_refresh_token,env),'mail-refresh');assert.notEqual(saved.email_refresh_token,'mail-refresh');
+  const saved=writes.find(w=>w.email_refresh_token);assert.equal(saved.email_address,"mbnurmebeauty@gmail.com");assert.equal(await unseal(saved.email_refresh_token,env),'mail-refresh');assert.notEqual(saved.email_refresh_token,'mail-refresh');
   assert.match((await calendarRoute(request(),env)).headers.get('location'),/result=invalid$/);assert.equal(exchanges,1);
  }finally{globalThis.fetch=original;}
 });
@@ -181,4 +181,57 @@ test('manual verification preserves the API diagnostic and does not block calend
   writes.push(body);return Response.json([]);
  };
  try{await syncCalendar(env);assert.ok(writes.some(w=>w?.last_synced_at));}finally{globalThis.fetch=original;}
+});
+
+test("Only the verified professional account can reconnect the same writable calendar", async () => {
+  const original=globalThis.fetch;
+  const cookie=await seal(JSON.stringify({nonce:"work",uid:a.id,verifier:"verifier",expires:Date.now()+60000}),env);
+  const scope="openid email https://www.googleapis.com/auth/calendar.app.created";
+  const request=()=>new Request("https://mb-beauty.leonforge.workers.dev/api/google-calendar/callback?state=work&code=test",{headers:{cookie:"mb_google_connect="+cookie}});
+  let email="another@example.invalid", writable=false;
+  const saved=[];
+  globalThis.fetch=async (url,options={})=>{
+    const u=new URL(url);
+    if(u.hostname==="oauth2.googleapis.com")return Response.json({access_token:"token",refresh_token:"cal-refresh",scope});
+    if(u.hostname==="openidconnect.googleapis.com")return Response.json({email,email_verified:true});
+    if(u.pathname.endsWith("/staff_profiles"))return Response.json([{is_active:true,must_change_password:false,professional_key:"nurme",role:"owner"}]);
+    if(u.hostname==="www.googleapis.com"){
+      assert.equal(u.pathname,"/calendar/v3/calendars/original");
+      if (options.method==="PATCH"&&!writable) return new Response(null,{status:403});
+      return Response.json({summary:"Citas MB Nurme Beauty"});
+    }
+    if(u.searchParams.has("nonce"))return Response.json([{connected_by:a.id,calendar_id:"original"}]);
+    saved.push(JSON.parse(options.body));return Response.json([]);
+  };
+  try {
+    assert.match((await calendarRoute(request(),env)).headers.get("location"),/result=account$/);
+    email="mbnurmebeauty@gmail.com";
+    assert.match((await calendarRoute(request(),env)).headers.get("location"),/result=account$/);
+    assert.equal(saved.length,0);
+    writable=true;
+    assert.match((await calendarRoute(request(),env)).headers.get("location"),/result=connected$/);
+    assert.equal(saved[0].calendar_id,"original");
+    assert.ok(!("cursor" in saved[0]));
+    assert.equal(await unseal(saved[0].refresh_token,env),"cal-refresh");
+    assert.equal(senderAddress("another@example.invalid"),email);
+  } finally {globalThis.fetch=original;}
+});
+
+test("calendar audit compares all pages and does not expose client or event data",async()=>{
+  const original=globalThis.fetch;
+  const second={...a,id:"172c89b0-a89e-474b-b5c9-ce5fca525a20"};
+  const third={...a,id:"272c89b0-a89e-474b-b5c9-ce5fca525a20"};
+  globalThis.fetch=async (url,options={})=>{
+    const u=new URL(url);
+    if(u.hostname==="oauth2.googleapis.com")return Response.json({access_token:"token"});
+    assert.equal(options.method,"GET");
+    if(u.pathname.endsWith("/appointments"))return Response.json([a,second,third]);
+    assert.equal(u.searchParams.get("timeZone"),"Atlantic/Canary");
+    if(u.searchParams.has("pageToken"))return Response.json({items:[{id:eventId(second.id)},{id:"manual"},{id:"mb"+"a".repeat(32)}]});
+    return Response.json({items:[projectEvent(a)],nextPageToken:"next"});
+  };
+  try {
+    assert.deepEqual(await auditCalendar(env,{calendar_id:"original",refresh_token:await seal("test",env)}),
+      {expected:3,found:3,missing:1,wrongTime:1,noReminder:1,extra:1});
+  } finally {globalThis.fetch=original;}
 });

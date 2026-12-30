@@ -1,10 +1,10 @@
 import { buildPushPayload, type PushSubscription } from "@block65/webcrypto-web-push";
-import { db, operator, seal, unseal, token, type CalendarConfig } from "../google-calendar/server";
+import { db, operator, seal, unseal, token, SALON_EMAIL, senderAddress, type CalendarConfig } from "../google-calendar/server";
 import { customerEmailRaw } from "../customer-emails/server";
 
 const ORIGIN = "https://mb-beauty.leonforge.workers.dev";
-const EMAIL = "nurmemartinbenitez@gmail.com";
-type Settings = { email_enabled:boolean; email_refresh_token:string|null; vapid_public_key:string|null; vapid_private_key:string|null; calendar_configured_at:string|null; calendar_manual_verified_at:string|null; calendar_error:string|null };
+
+type Settings = { email_address?:string; email_enabled:boolean; email_refresh_token:string|null; vapid_public_key:string|null; vapid_private_key:string|null; calendar_configured_at:string|null; calendar_manual_verified_at:string|null; calendar_error:string|null };
 type Device = { id:string; user_id:string; active:boolean; subscription:PushSubscription };
 type Job = { id:string; alert_id:string; channel:"email"|"push"; target:string; attempts:number; claim_id:string };
 type Appointment = { id:string; status:string; starts_at:string; service_name:string; client:{name:string}|null };
@@ -44,7 +44,7 @@ export function alertContent(a:Appointment,kind:"confirmed"|"cancelled"="confirm
 function escapeHtml(value:string) {
   return value.replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]!);
 }
-export function emailRaw(content:ReturnType<typeof alertContent>, id:string) {
+export function emailRaw(content:ReturnType<typeof alertContent>, id:string, address=SALON_EMAIL) {
   const subject=base64(new TextEncoder().encode(content.title));
   const cancelled=content.kind==="cancelled";
   const fields=content.details ? [["Clienta",content.details.name],["Servicios",content.details.services],["Fecha",content.details.date],["Hora (Canarias)",content.details.time+" h"],["Estado",cancelled?"Cancelada":"Confirmada"]] : [];
@@ -54,7 +54,7 @@ export function emailRaw(content:ReturnType<typeof alertContent>, id:string) {
   const boundary="mb-alternative-"+crypto.randomUUID();
   const encoded=(value:string)=>base64(new TextEncoder().encode(value)).match(/.{1,76}/g)!.join("\r\n");
   return url64(new TextEncoder().encode([
-    `From: MB Nurme Beauty <${EMAIL}>`,`To: ${EMAIL}`,`Subject: =?UTF-8?B?${subject}?=`,
+    `From: MB Nurme Beauty <${address}>`,`To: ${address}`,`Subject: =?UTF-8?B?${subject}?=`,
     `Message-ID: <mb-alert-${id}@mb-beauty.leonforge.workers.dev>`,"MIME-Version: 1.0",`Content-Type: multipart/alternative; boundary="${boundary}"`,"",
     `--${boundary}`,"Content-Type: text/plain; charset=UTF-8","Content-Transfer-Encoding: base64","",encoded(text),
     `--${boundary}`,"Content-Type: text/html; charset=UTF-8","Content-Transfer-Encoding: base64","",encoded(html),`--${boundary}--`,"",
@@ -62,7 +62,7 @@ export function emailRaw(content:ReturnType<typeof alertContent>, id:string) {
 }
 async function push(env:CalendarConfig,s:Settings,d:Device,content:ReturnType<typeof alertContent>) {
   if (!validSubscription(d.subscription) || !s.vapid_private_key || !s.vapid_public_key) throw new Error("Push no configurado");
-  const payload=await buildPushPayload({data:JSON.stringify(content),options:{ttl:3600}},d.subscription,{subject:`mailto:${EMAIL}`,publicKey:s.vapid_public_key,privateKey:await unseal(s.vapid_private_key,env)});
+  const payload=await buildPushPayload({data:JSON.stringify(content),options:{ttl:3600}},d.subscription,{subject:`mailto:${SALON_EMAIL}`,publicKey:s.vapid_public_key,privateKey:await unseal(s.vapid_private_key,env)});
   return fetch(d.subscription.endpoint,{...payload,redirect:"error",signal:AbortSignal.timeout(8000)});
 }
 export async function deliverOwnerAlerts(env:CalendarConfig) {
@@ -86,7 +86,7 @@ export async function deliverOwnerAlerts(env:CalendarConfig) {
         if (!s.email_enabled || !s.email_refresh_token) { await finish("pending","Conecta Gmail para enviar el aviso."); return; }
         const tokens=await token(env,{grant_type:"refresh_token",refresh_token:await unseal(s.email_refresh_token,env)});
         emailStarted=true;
-        response=await fetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/send",{method:"POST",headers:{Authorization:"Bearer "+tokens.access_token,"Content-Type":"application/json"},body:JSON.stringify({raw:emailRaw(content,job.id)}),signal:AbortSignal.timeout(8000)});
+        response=await fetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/send",{method:"POST",headers:{Authorization:"Bearer "+tokens.access_token,"Content-Type":"application/json"},body:JSON.stringify({raw:emailRaw(content,job.id,senderAddress(s.email_address))}),signal:AbortSignal.timeout(8000)});
       } else {
         const d=(await db<Device[]>(env,`owner_push_subscriptions?id=eq.${job.target}&active=eq.true&select=*`))[0];
         if (!d) { await finish("skipped","Dispositivo desactivado."); return; }
@@ -122,7 +122,7 @@ export async function ownerAlertRoute(request:Request,env:CalendarConfig):Promis
       const alerts=await db<unknown[]>(env,"owner_booking_alerts?select=id,kind,snapshot,created_at,seen_at,appointment:appointments(id,service_name,starts_at,status,client:clients(name)),deliveries:owner_alert_deliveries(id,channel,status,last_error,sent_at)&order=created_at.desc&limit=30");
       const calendar=(await db<Array<{last_synced_at:string|null;last_error:string|null;calendar_id:string|null}>>(env,"google_calendar_connection?id=eq.nurme&select=calendar_id,last_synced_at,last_error"))[0];
       const customerEmails=await db<unknown[]>(env,"customer_email_jobs?select=id,kind,status,due_at,sent_at,last_error,snapshot&order=created_at.desc&limit=30");
-      return json({customerEmails,emailConnected:!!s.email_refresh_token,emailEnabled:s.email_enabled,email:EMAIL,devices,alerts,calendarConfiguredAt:s.calendar_configured_at,calendarManualVerifiedAt:s.calendar_manual_verified_at,calendarError:s.calendar_error,calendarLastSync:calendar?.last_synced_at,calendarSyncError:calendar?.last_error});
+      return json({customerEmails,emailConnected:!!s.email_refresh_token,emailEnabled:s.email_enabled,email:senderAddress(s.email_address),devices,alerts,calendarConfiguredAt:s.calendar_configured_at,calendarManualVerifiedAt:s.calendar_manual_verified_at,calendarError:s.calendar_error,calendarLastSync:calendar?.last_synced_at,calendarSyncError:calendar?.last_error});
     }
     if (request.method!=="POST") return json({error:"Método no permitido."},405);
     if (url.pathname.endsWith("/setup")) { const s=await ensureKeys(env); return json({publicKey:s.vapid_public_key}); }
@@ -150,7 +150,8 @@ export async function ownerAlertRoute(request:Request,env:CalendarConfig):Promis
       const content={title:"Prueba de avisos · MB Nurme Beauty",body:"Este es un aviso de prueba. No se ha creado ninguna cita. Los correos de nuevas reservas llegarán a esta cuenta.",url:ORIGIN+"/panel/avisos",tag:"mb-email-test"};
       let response:Response;
       try {
-        const raw=url.pathname.endsWith("/test-customer-email") ? customerEmailRaw(EMAIL,"confirmed",{name:"Nurme (prueba de correo para clientas)",reference:"PRUEBA — SIN RESERVA",services:"Ejemplo de servicio · No es una cita real",startsAt:"2099-12-11T09:00:00",endsAt:"2099-12-11T10:15:00"},"0".repeat(64),crypto.randomUUID()) : emailRaw(content,crypto.randomUUID());
+        const address=senderAddress(s.email_address);
+        const raw=url.pathname.endsWith("/test-customer-email") ? customerEmailRaw(address,"confirmed",{name:"Nurme (prueba de correo para clientas)",reference:"PRUEBA — SIN RESERVA",services:"Ejemplo de servicio · No es una cita real",startsAt:"2099-12-11T09:00:00",endsAt:"2099-12-11T10:15:00"},"0".repeat(64),crypto.randomUUID(),address) : emailRaw(content,crypto.randomUUID(),address);
         response=await fetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/send",{method:"POST",headers:{Authorization:"Bearer "+tokens.access_token,"Content-Type":"application/json"},body:JSON.stringify({raw}),signal:AbortSignal.timeout(8000)});
       } catch { return json({error:"Gmail no confirmó la prueba. Comprueba el correo antes de volver a enviarla."},502); }
       if (!response.ok) return json({error:"Gmail rechazó la prueba. Revisa la conexión y que Gmail API esté habilitada."},502);

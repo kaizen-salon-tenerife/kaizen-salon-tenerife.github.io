@@ -12,7 +12,7 @@ Desde `/panel/avisos`, Nurme o administración pueden:
 1. Registrar cada dispositivo y enviar una notificación de prueba. En iPhone se
    requiere añadir la web a la pantalla de inicio, abrir ese icono, iniciar sesión
    y permitir notificaciones (iOS 16.4 o posterior).
-2. Conectar **nurmemartinbenitez@gmail.com** con `openid email gmail.send` y enviar
+2. Conectar **mbnurmebeauty@gmail.com** con `openid email gmail.send` y enviar
    un correo de prueba. Gmail API debe estar habilitada en el proyecto Google
    Cloud existente. La autorización usa el mismo retorno OAuth autorizado que
    Calendar, con propósito, PKCE, nonce consumible y comprobación de cuenta.

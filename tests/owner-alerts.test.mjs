@@ -15,7 +15,7 @@ const env={SUPABASE_SECRET_KEY:'test',GOOGLE_CALENDAR_ENCRYPTION_KEY:'ab'.repeat
 const a={id:'11111111-1111-4111-8111-111111111111',status:'confirmed',starts_at:'2026-11-10T09:15:00',service_name:'Manicura + Pedicura',client:{name:'Ana'}};
 test('notification content preserves local appointment time and links to the appointment',()=>{
  const c=alertContent(a);assert.match(c.body,/Ana · Manicura \+ Pedicura · 10\/11\/2026 a las 09:15/);assert.ok(c.url.endsWith(a.id));
- const raw=Buffer.from(emailRaw(c,'test'),'base64url').toString();assert.match(raw,/To: nurmemartinbenitez@gmail.com/);assert.match(raw,/Content-Type: multipart\/alternative/);
+ const raw=Buffer.from(emailRaw(c,'test'),'base64url').toString();assert.match(raw,/To: mbnurmebeauty@gmail.com/);assert.match(raw,/Content-Type: multipart\/alternative/);
  const parts=[...raw.matchAll(/Content-Transfer-Encoding: base64\r\n\r\n([\s\S]*?)\r\n--/g)].map(m=>Buffer.from(m[1],'base64').toString());
  assert.equal(parts.length,2);for(const part of parts)assert.ok(part.includes(c.url));
  assert.match(parts[0],/Clienta: Ana\nServicios: Manicura \+ Pedicura\nFecha: 10\/11\/2026\nHora \(Canarias\): 09:15 h\nEstado: Confirmada/);

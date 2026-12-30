@@ -8,6 +8,22 @@ const ORIGIN = "https://mb-beauty.leonforge.workers.dev";
 const CALLBACK = ORIGIN + "/api/google-calendar/callback";
 const DB = "https://gwndpaeebjtoowuzkywz.supabase.co";
 const COOKIE = "mb_google_connect";
+export const SALON_EMAIL = "mbnurmebeauty@gmail.com";
+
+// Switch the sender and recipient together only after a successful Gmail callback.
+// Never take a destination from an unverified profile or a client request.
+export function senderAddress(address?: string) {
+  return address === "nurmemartinbenitez@gmail.com" ? address : SALON_EMAIL;
+}
+
+async function verifiedSalonAccount(access: string) {
+  const identity = await fetch("https://openidconnect.googleapis.com/v1/userinfo", {
+    headers: { Authorization: "Bearer " + access }, signal: AbortSignal.timeout(10000),
+  });
+  if (!identity.ok) throw new Error("Cannot verify Google account");
+  const profile = await identity.json() as {email?:string; email_verified?:boolean};
+  return profile.email_verified === true && profile.email?.toLowerCase() === SALON_EMAIL;
+}
 type Connection = { id: string; calendar_id: string | null; refresh_token: string | null; cursor: string; cursor_id: string | null; nonce: string | null; nonce_expires_at: string | null; connected_by: string | null; lease_until: string; last_synced_at: string | null; last_error: string | null };
 export function configured(env: CalendarConfig) {
   return env.GOOGLE_CALENDAR_ENABLED === "true" && !!env.GOOGLE_CLIENT_ID && !!env.GOOGLE_CLIENT_SECRET && !!env.SUPABASE_SECRET_KEY && /^[0-9a-f]{64}$/i.test(env.GOOGLE_CALENDAR_ENCRYPTION_KEY ?? "");
@@ -75,11 +91,8 @@ export async function calendarRoute(request: Request, env: CalendarConfig): Prom
         if (!code || url.searchParams.has("error")) return finish("cancelled");
         const tokens = await token(env,{grant_type:"authorization_code",code,code_verifier:flow.verifier,redirect_uri:CALLBACK});
         if (!tokens.refresh_token || !tokens.scope?.split(" ").includes("https://www.googleapis.com/auth/gmail.send")) return finish("failed");
-        const identity = await fetch("https://openidconnect.googleapis.com/v1/userinfo",{headers:{Authorization:"Bearer "+tokens.access_token},signal:AbortSignal.timeout(10000)});
-        if (!identity.ok) return finish("failed");
-        const profile = await identity.json() as {email?:string;email_verified?:boolean};
-        if (!profile.email_verified || profile.email?.toLowerCase() !== "nurmemartinbenitez@gmail.com") return finish("account");
-        await db(env,"owner_alert_settings?id=eq.nurme","PATCH",{email_refresh_token:await seal(tokens.refresh_token,env),email_enabled:true});
+        if (!await verifiedSalonAccount(tokens.access_token)) return finish("account");
+        await db(env,"owner_alert_settings?id=eq.nurme","PATCH",{email_address:SALON_EMAIL,email_refresh_token:await seal(tokens.refresh_token,env),email_enabled:true});
         return finish("connected");
       }
       // Consume the nonce atomically. Replays and a second browser callback cannot connect.
@@ -93,16 +106,22 @@ export async function calendarRoute(request: Request, env: CalendarConfig): Prom
       if (!code) return back("invalid");
       const tokens = await token(env,{grant_type:"authorization_code",code,code_verifier:flow.verifier,redirect_uri:CALLBACK});
       if (!tokens.refresh_token || !tokens.scope?.split(" ").includes(CALENDAR_SCOPE)) return back("failed");
+      if (!await verifiedSalonAccount(tokens.access_token)) return back("account");
       let calendarId = rows[0].calendar_id;
       if (calendarId) {
         const check = await google(tokens.access_token,"calendars/"+encodeURIComponent(calendarId));
         if (!check.ok) return back("account");
+        // Verify write access before replacing a live connection. Never create a
+        // second calendar on account change or overwrite any appointment.
+        const metadata = await check.json() as {summary:string};
+        const writable = await google(tokens.access_token,"calendars/"+encodeURIComponent(calendarId),"PATCH",{summary:metadata.summary});
+        if (!writable.ok) return back("account");
       } else {
         const response = await google(tokens.access_token,"calendars","POST",{summary:"Citas MB Nurme Beauty",timeZone:"Atlantic/Canary",description:"Citas de Nurme. Gestionadas desde el panel de MB Nurme Beauty."});
         if (!response.ok) return back("failed");
         calendarId = (await response.json() as {id:string}).id;
       }
-      await db(env,"google_calendar_connection?id=eq.nurme","PATCH",{calendar_id:calendarId,refresh_token:await seal(tokens.refresh_token,env),last_error:null,cursor:"1970-01-01T00:00:00Z",cursor_id:null});
+      await db(env,"google_calendar_connection?id=eq.nurme","PATCH",{calendar_id:calendarId,refresh_token:await seal(tokens.refresh_token,env),last_error:null,...(rows[0].calendar_id ? {} : {cursor:"1970-01-01T00:00:00Z",cursor_id:null})});
       return back("connected");
     }
     const user = await operator(request,env);
@@ -110,6 +129,7 @@ export async function calendarRoute(request: Request, env: CalendarConfig): Prom
     const rows = await db<Connection[]>(env,"google_calendar_connection?id=eq.nurme&select=*");
     const connection = rows[0];
     if (url.pathname.endsWith("/status") && request.method === "GET") return result({connected:!!connection?.refresh_token,lastSync:connection?.last_synced_at,error:connection?.last_error});
+    if (url.pathname.endsWith("/audit") && request.method === "GET") return result(await auditCalendar(env,connection));
     if (request.method !== "POST") return result({error:"Método no permitido."},405);
     if (request.headers.get("origin") !== ORIGIN) return result({error:"Solicitud no válida."},403);
     if (url.pathname.endsWith("/connect-email")) {
@@ -118,7 +138,7 @@ export async function calendarRoute(request: Request, env: CalendarConfig): Prom
       const expires=Date.now()+600000;
       await db(env,"owner_alert_settings?id=eq.nurme","PATCH",{nonce,nonce_expires_at:new Date(expires).toISOString(),connected_by:user.id});
       const target=new URL("https://accounts.google.com/o/oauth2/v2/auth");
-      target.search=new URLSearchParams({client_id:env.GOOGLE_CLIENT_ID!,redirect_uri:CALLBACK,response_type:"code",scope:"openid email https://www.googleapis.com/auth/gmail.send",access_type:"offline",prompt:"consent select_account",login_hint:"nurmemartinbenitez@gmail.com",state:nonce,code_challenge:challenge,code_challenge_method:"S256"}).toString();
+      target.search=new URLSearchParams({client_id:env.GOOGLE_CLIENT_ID!,redirect_uri:CALLBACK,response_type:"code",scope:"openid email https://www.googleapis.com/auth/gmail.send",access_type:"offline",prompt:"consent select_account",login_hint:SALON_EMAIL,state:nonce,code_challenge:challenge,code_challenge_method:"S256"}).toString();
       return new Response(null,{status:303,headers:{Location:target.toString(),"Cache-Control":"no-store","Set-Cookie":COOKIE+"="+await seal(JSON.stringify({nonce,uid:user.id,expires,verifier,purpose:"email"}),env)+"; Path=/api/google-calendar; HttpOnly; Secure; SameSite=Lax; Max-Age=600"}});
     }
     if (url.pathname.endsWith("/connect")) {
@@ -129,7 +149,7 @@ export async function calendarRoute(request: Request, env: CalendarConfig): Prom
       const expires = Date.now()+600000;
       await db(env,"google_calendar_connection?id=eq.nurme","PATCH",{nonce,nonce_expires_at:new Date(expires).toISOString(),connected_by:user.id});
       const target = new URL("https://accounts.google.com/o/oauth2/v2/auth");
-      target.search = new URLSearchParams({client_id:env.GOOGLE_CLIENT_ID!,redirect_uri:CALLBACK,response_type:"code",scope:CALENDAR_SCOPE,access_type:"offline",prompt:"consent select_account",state:nonce,code_challenge:challenge,code_challenge_method:"S256"}).toString();
+      target.search = new URLSearchParams({client_id:env.GOOGLE_CLIENT_ID!,redirect_uri:CALLBACK,response_type:"code",scope:"openid email "+CALENDAR_SCOPE,login_hint:SALON_EMAIL,access_type:"offline",prompt:"consent select_account",state:nonce,code_challenge:challenge,code_challenge_method:"S256"}).toString();
       return new Response(null,{status:303,headers:{Location:target.toString(),"Cache-Control":"no-store","Set-Cookie":COOKIE+"="+await seal(JSON.stringify({nonce,uid:user.id,expires,verifier}),env)+"; Path=/api/google-calendar; HttpOnly; Secure; SameSite=Lax; Max-Age=600"}});
     }
     if (url.pathname.endsWith("/sync")) { await syncCalendar(env); return back("synced"); }
@@ -147,6 +167,49 @@ export async function calendarRoute(request: Request, env: CalendarConfig): Prom
     return result({error:"Ruta no encontrada."},404);
   } catch { return url.pathname.endsWith("/callback") ? back("failed") : result({error:"Google Calendar no está disponible. Vuelve a intentarlo."},502); }
 }
+// Compare only appointment IDs, times and reminders. No client data leaves this route.
+type AuditEvent = {
+  id: string; start?: {dateTime?: string}; end?: {dateTime?: string};
+  reminders?: {overrides?: {method: string; minutes: number}[]};
+};
+export async function auditCalendar(env: CalendarConfig, connection: Connection) {
+  if (!connection?.calendar_id || !connection.refresh_token) throw new Error("Calendar disconnected");
+  const { access_token: access } = await token(env,{
+    grant_type:"refresh_token", refresh_token:await unseal(connection.refresh_token,env),
+  });
+  const expected = new Map<string,{starts_at:string;ends_at:string}>();
+  for (let offset=0; ; offset+=500) {
+    const rows = await db<Array<{id:string;starts_at:string;ends_at:string}>>(env,
+      "appointments?professional_key=eq.nurme&status=in.(confirmed,completed)&select=id,starts_at,ends_at&order=id&limit=500&offset="+offset);
+    for (const row of rows) expected.set(eventId(row.id), row);
+    if (rows.length<500) break;
+  }
+  const events = new Map<string,AuditEvent>();
+  const params = new URLSearchParams({
+    maxResults:"1000", timeZone:"Atlantic/Canary", showDeleted:"false",
+    fields:"nextPageToken,items(id,start,end,reminders)",
+  });
+  do {
+    const page = await google(access,"calendars/"+encodeURIComponent(connection.calendar_id)+"/events?"+params);
+    if (!page.ok) throw new Error("Calendar read failed");
+    const {items,nextPageToken} = await page.json() as {items?: AuditEvent[];nextPageToken?:string};
+    for (const item of items ?? []) if (/^mb[0-9a-f]{32}$/.test(item.id)) events.set(item.id,item);
+    if (!nextPageToken) break;
+    params.set("pageToken",nextPageToken);
+  } while (true);
+
+  let missing=0, wrongTime=0, noReminder=0;
+  for (const [key, row] of expected) {
+    const e=events.get(key);
+    if (!e) { missing++; continue; }
+    if (e.start?.dateTime?.slice(0,19)!==row.starts_at.slice(0,19) ||
+        e.end?.dateTime?.slice(0,19)!==row.ends_at.slice(0,19)) wrongTime++;
+    if (!e.reminders?.overrides?.some(r=>r.method==="popup" && r.minutes===30)) noReminder++;
+  }
+  const extra = events.size - (expected.size - missing);
+  return {expected:expected.size, found:events.size, missing, wrongTime, noReminder, extra};
+}
+
 export async function syncCalendar(env: CalendarConfig) {
   if (!configured(env)) return;
   const now = new Date();

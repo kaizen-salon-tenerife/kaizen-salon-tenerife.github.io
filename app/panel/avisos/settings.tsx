@@ -37,7 +37,7 @@ export default function Alerts({outcome=""}:{outcome?:string}) {
     const sub=await r.pushManager.getSubscription()||await r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:bytes});
     await post("subscribe",{subscription:sub.toJSON()});setEndpoint(sub.endpoint);setMessage("Dispositivo registrado. Pulsa «Enviar aviso de prueba» y comprueba que aparece.");
   }
-  const feedback:Record<string,string>={connected:"Gmail conectado. Los avisos pendientes se enviarán automáticamente.",account:"Selecciona la cuenta de Nurme: nurmemartinbenitez@gmail.com.",cancelled:"Autorización cancelada.",invalid:"La autorización ha caducado. Vuelve a conectar.",failed:"No se pudo conectar Gmail. Revisa que Gmail API esté habilitada."};
+  const feedback:Record<string,string>={connected:"Gmail conectado. Los avisos pendientes se enviarán automáticamente.",account:"Selecciona la cuenta de Nurme: mbnurmebeauty@gmail.com.",cancelled:"Autorización cancelada.",invalid:"La autorización ha caducado. Vuelve a conectar.",failed:"No se pudo conectar Gmail. Revisa que Gmail API esté habilitada."};
   return <>
     {feedback[outcome]&&<p role="status">{feedback[outcome]}</p>}{message&&<p role="status">{message}</p>}
     <section className="mb-calendar-connection"><h2>1. Aviso en este dispositivo</h2>
