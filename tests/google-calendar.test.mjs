@@ -237,3 +237,28 @@ test("calendar audit compares all pages and does not expose client or event data
     assert.deepEqual(summary,{expected:3,found:3,missing:1,wrongTime:1,noReminder:1,extra:1});
   } finally {globalThis.fetch=original;}
 });
+
+test("calendar audit uses the current account defaults only when the event inherits them",async()=>{
+  const original=globalThis.fetch;
+  let defaults=[{method:"popup",minutes:30}];
+  let reminders={useDefault:true};
+  globalThis.fetch=async url=>{
+    const u=new URL(url);
+    if(u.hostname==="oauth2.googleapis.com")return Response.json({access_token:"token"});
+    if(u.pathname.endsWith("/appointments"))return Response.json([a]);
+    assert.match(u.searchParams.get("fields"),/defaultReminders/);
+    return Response.json({defaultReminders:defaults,items:[{...projectEvent(a),reminders}]});
+  };
+  try {
+    const connection={calendar_id:"original",refresh_token:await seal("test",env)};
+    const missing=async()=> (await auditCalendar(env,connection)).noReminder;
+    assert.equal(await missing(),0);
+    reminders={useDefault:false};
+    assert.equal(await missing(),1);
+    reminders={useDefault:true};
+    defaults=[{method:"email",minutes:30},{method:"popup",minutes:10}];
+    assert.equal(await missing(),1);
+    reminders={useDefault:false,overrides:[{method:"popup",minutes:30}]};
+    assert.equal(await missing(),0);
+  } finally {globalThis.fetch=original;}
+});

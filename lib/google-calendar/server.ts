@@ -168,9 +168,10 @@ export async function calendarRoute(request: Request, env: CalendarConfig): Prom
   } catch { return url.pathname.endsWith("/callback") ? back("failed") : result({error:"Google Calendar no está disponible. Vuelve a intentarlo."},502); }
 }
 // Compare only appointment IDs, times and reminders. No client data leaves this route.
+type AuditReminder = {method: string; minutes: number};
 type AuditEvent = {
   id: string; start?: {dateTime?: string}; end?: {dateTime?: string};
-  reminders?: {overrides?: {method: string; minutes: number}[]};
+  reminders?: {useDefault?: boolean; overrides?: AuditReminder[]};
 };
 export async function auditCalendar(env: CalendarConfig, connection: Connection) {
   if (!connection?.calendar_id || !connection.refresh_token) throw new Error("Calendar disconnected");
@@ -185,14 +186,16 @@ export async function auditCalendar(env: CalendarConfig, connection: Connection)
     if (rows.length<500) break;
   }
   const events = new Map<string,AuditEvent>();
+  let defaults: AuditReminder[] = [];
   const params = new URLSearchParams({
     maxResults:"1000", timeZone:"Atlantic/Canary", showDeleted:"false",
-    fields:"nextPageToken,items(id,start,end,reminders)",
+    fields:"nextPageToken,defaultReminders,items(id,start,end,reminders)",
   });
   do {
     const page = await google(access,"calendars/"+encodeURIComponent(connection.calendar_id)+"/events?"+params);
     if (!page.ok) throw new Error("Calendar read failed");
-    const {items,nextPageToken} = await page.json() as {items?: AuditEvent[];nextPageToken?:string};
+    const {items,nextPageToken,defaultReminders} = await page.json() as {items?: AuditEvent[];nextPageToken?:string;defaultReminders?:AuditReminder[]};
+    if (defaultReminders) defaults = defaultReminders;
     for (const item of items ?? []) if (/^mb[0-9a-f]{32}$/.test(item.id)) events.set(item.id,item);
     if (!nextPageToken) break;
     params.set("pageToken",nextPageToken);
@@ -217,7 +220,8 @@ export async function auditCalendar(env: CalendarConfig, connection: Connection)
       wrongTime++;
       differences.push(slot+" · Calendar indica "+eventTime(e));
     }
-    if (!e.reminders?.overrides?.some(r=>r.method==="popup" && r.minutes===30)) {
+    const reminders = e.reminders?.useDefault ? defaults : e.reminders?.overrides;
+    if (!reminders?.some(r=>r.method==="popup" && r.minutes===30)) {
       noReminder++;
       differences.push(slot+" · Sin aviso de 30 minutos");
     }
